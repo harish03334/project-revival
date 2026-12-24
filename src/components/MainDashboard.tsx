@@ -55,6 +55,16 @@ const DEMO_SCAMS = [
     labelAr: 'تحديث بيانات المصرف المركزي المزيف',
     text: 'UAE Central Bank: Your bank account is frozen due to EID expiry. Call +971509981234 immediately.',
   },
+  {
+    label: 'Fake Dubai Police Fine',
+    labelAr: 'غرامة شرطة دبي المزيفة',
+    text: 'Dubai Police: You have an unpaid AED 500 traffic fine. Pay immediately at dubai-police-fines-verify.com to avoid arrest.',
+  },
+  {
+    label: 'Safe Bank Notification',
+    labelAr: 'إشعار بنكي آمن',
+    text: 'Your monthly bank statement is ready. View it in your bank’s official mobile app. This is an informational notification; no reply or action is required.',
+  },
 ];
 
 interface MainDashboardProps {
@@ -63,7 +73,6 @@ interface MainDashboardProps {
   onScanCompleted: (scan: ScanRecord) => void;
   setCurrentTab: (tab: NavigationTab) => void;
   onOpenSource: (source: string) => void;
-  autoVoice: boolean;
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
@@ -72,7 +81,6 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   onScanCompleted,
   setCurrentTab,
   onOpenSource,
-  autoVoice,
 }) => {
   const t = translations[language];
 
@@ -81,6 +89,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   const [transcript, setTranscript] = useState<string>('');
   const [textInput, setTextInput] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const scanInFlight = useRef(false);
   const [activeScan, setActiveScan] = useState<ScanRecord | null>(null);
   // The scan that just came back, so only a new verdict is read aloud by itself
   const [freshScanId, setFreshScanId] = useState<string | null>(null);
@@ -150,7 +159,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
 
   const handleAnalyze = async (overrideText?: string) => {
     const textToScan = (overrideText || textInput || transcript).trim();
-    if (!textToScan || isAnalyzing) return;
+    if (!textToScan || scanInFlight.current) return;
+    scanInFlight.current = true;
 
     if (recognitionStatus === 'listening') {
       speechService.stopListening();
@@ -165,6 +175,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       setActiveScan(scan);
       onScanCompleted(scan);
     } finally {
+      scanInFlight.current = false;
       setIsAnalyzing(false);
     }
   };
@@ -452,7 +463,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           </div>
           {isAnalyzing && (
             <p role="status" className="mt-2 text-center text-[11px] text-emerald-300 font-mono">
-              {language === 'ar' ? 'جارٍ التحقق من قاعدة المعرفة الإماراتية...' : 'Checking against the UAE scam knowledge base...'}
+              {language === 'ar' ? 'جارٍ التحقق من قاعدة المعرفة الإماراتية...' : 'Analyzing via UAE Knowledge Base...'}
             </p>
           )}
         </div>
@@ -529,7 +540,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <VerdictCard
             scan={activeScan}
             language={language}
-            autoSpeak={autoVoice && activeScan.id === freshScanId}
+            autoSpeak={activeScan.id === freshScanId}
             onOpenSource={onOpenSource}
             onClose={() => {
               setFreshScanId(null);
