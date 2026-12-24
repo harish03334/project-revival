@@ -7,13 +7,16 @@ const { runScan } = vi.hoisted(() => ({ runScan: vi.fn() }));
 vi.mock('@/services/scanService', async (original) => ({
   ...await original<typeof import('@/services/scanService')>(), runScan,
 }));
+const { readImageForScan } = vi.hoisted(() => ({ readImageForScan: vi.fn() }));
+vi.mock('@/services/imageScanService', () => ({ readImageForScan }));
 vi.mock('@/components/VerdictCard', () => ({ VerdictCard: ({ autoSpeak }: { autoSpeak: boolean }) => <div data-testid="automatic-voice">{String(autoSpeak)}</div> }));
 vi.mock('@/services/speechService', () => ({ speechService: { isRecognitionSupported: () => false } }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
 
-const labels = ['Fake Emirates Post Fee', 'Fake UAE Pass Alert', 'Fake Central Bank KYC', 'Fake Dubai Police Fine', 'Safe Bank Notification'];
+const labels = ['Fake Emirates Post Fee', 'Fake UAE Pass Alert', 'Fake Dubai Police Fine', 'Simulate Phone Call (Phase 2 Call Guardian)', 'Safe Bank Notification'];
+const businessLabels = ['Fake DED Trade License Renewal', 'Fake FTA VAT Penalty Link', 'Supplier IBAN Change Fraud (BEC)'];
 const scan: ScanRecord = {
   ...parseWebhookResponse({ risk_score: 95, risk_level: 'High' }, 'test'),
   id: 'new-scan', timestamp: 1, language: 'en', engine: 'live',
@@ -60,5 +63,39 @@ describe('homepage scan protection', () => {
     const input = screen.getByRole('textbox') as HTMLInputElement;
     expect(input.value.length).toBeGreaterThan(0);
     expect(runScan).toHaveBeenCalledWith(input.value, 'en');
+  });
+
+  it('offers the three business quick tests in UAE SME & Business Shield mode', async () => {
+    runScan.mockResolvedValue(scan);
+    openDashboard();
+    for (const label of businessLabels) expect(screen.queryByRole('button', { name: label })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'UAE SME & Business Shield' }));
+    for (const label of labels) expect(screen.queryByRole('button', { name: label })).toBeNull();
+    for (const label of businessLabels) {
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: label })));
+      const input = screen.getByRole('textbox') as HTMLInputElement;
+      expect(runScan).toHaveBeenLastCalledWith(input.value, 'en');
+    }
+    expect(runScan).toHaveBeenCalledTimes(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Individual / Tourist Shield' }));
+    for (const label of labels) expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  });
+
+  it('scans what was read out of an uploaded image', async () => {
+    runScan.mockResolvedValue(scan);
+    readImageForScan.mockResolvedValue({ message: 'Payment QR code in a screenshot links to: https://fake.example', previewUrl: 'data:,', qrLink: 'https://fake.example' });
+    openDashboard();
+    const file = new File(['x'], 'qr.png', { type: 'image/png' });
+    await act(async () => fireEvent.change(screen.getByLabelText('Upload screenshot or QR image'), { target: { files: [file] } }));
+    expect(readImageForScan).toHaveBeenCalledWith(file, 'en');
+    expect(runScan).toHaveBeenCalledWith('Payment QR code in a screenshot links to: https://fake.example', 'en');
+  });
+
+  it('does not scan an image with no QR code or readable text', async () => {
+    readImageForScan.mockResolvedValue({ message: '', previewUrl: 'data:,', qrLink: null });
+    openDashboard();
+    await act(async () => fireEvent.change(screen.getByLabelText('Upload screenshot or QR image'), { target: { files: [new File(['x'], 'blank.png', { type: 'image/png' })] } }));
+    expect(runScan).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('No QR code or readable text was found in this image.');
   });
 });

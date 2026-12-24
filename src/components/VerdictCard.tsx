@@ -7,6 +7,9 @@ import {
   Copy,
   ExternalLink,
   FileText,
+  Globe,
+  Languages,
+  ShieldCheck,
   Info,
   MessageCircle,
   Square,
@@ -24,6 +27,9 @@ import {
   familyAlertUrl,
   knowledgeArticleForSource,
   shouldVoiceAlert,
+  domainXray,
+  VOICE_LANGUAGES,
+  type VoiceLanguage,
   verdictLabel,
   voiceAlertText,
 } from '@/services/scanService';
@@ -64,12 +70,18 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Language the warning is spoken in; starts as the language of the scan
+  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>(scan.language);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const xray = domainXray(scan.userMessage);
 
   // A different scan gets a fresh card
   useEffect(() => {
     setShowReport(false);
     setCopied(false);
     setIsSpeaking(false);
+    setVoiceLanguage(scan.language);
+    setVoiceMissing(false);
     if (autoSpeak && shouldVoiceAlert(scan)) {
       speechService.speak(
         voiceAlertText(scan),
@@ -85,19 +97,24 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
 
   const levelLabel = verdictLabel(scan.riskLevel, language);
 
+  const speakIn = (lang: VoiceLanguage) => {
+    setVoiceMissing(!speechService.hasVoiceFor(lang));
+    const started = speechService.speak(
+      voiceAlertText(scan, lang),
+      lang,
+      () => setIsSpeaking(true),
+      () => setIsSpeaking(false),
+    );
+    if (!started) setIsSpeaking(false);
+  };
+
   const handleListen = () => {
     if (isSpeaking) {
       speechService.stopSpeaking();
       setIsSpeaking(false);
       return;
     }
-    const started = speechService.speak(
-      voiceAlertText(scan),
-      scan.language,
-      () => setIsSpeaking(true),
-      () => setIsSpeaking(false),
-    );
-    if (!started) setIsSpeaking(false);
+    speakIn(voiceLanguage);
   };
 
   const report = buildEcrimeReport(scan);
@@ -223,6 +240,58 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
           </div>
         </div>
 
+        <div data-testid="domain-xray" className="rounded-2xl bg-[#060C1A] border border-[#D4AF37]/30 p-4">
+          <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#E8C766] mb-2.5 font-mono">
+            <Globe className="w-3.5 h-3.5" />
+            <span>{ar ? 'فحص النطاق والجهة الرسمية' : 'Domain & Authority X-Ray'}</span>
+          </h4>
+          {xray.links.length > 0 ? (
+            <ul className="space-y-2">
+              {xray.links.map((link) => (
+                <li key={link.host} className="flex flex-wrap items-center gap-2 text-xs">
+                  <span dir="ltr" className="font-mono text-slate-100 break-all">{link.host}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold ${
+                      link.official
+                        ? 'border-emerald-700 bg-emerald-950/60 text-emerald-300'
+                        : 'border-rose-700 bg-rose-950/60 text-rose-300'
+                    }`}
+                  >
+                    {link.official ? <CheckCircle2 className="w-3 h-3" /> : <AlertOctagon className="w-3 h-3" />}
+                    <span>
+                      {link.official
+                        ? ar ? 'عنوان إماراتي ينتهي بـ .ae' : 'UAE address ending in .ae'
+                        : ar ? 'ليس عنوان .gov.ae أو .ae — احتمال انتحال' : 'Not a .gov.ae / .ae address — possible spoof'}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-slate-400">
+              {ar ? 'لا توجد روابط في هذه الرسالة.' : 'No links found in this message.'}
+            </p>
+          )}
+          <p className="mt-3 pt-3 border-t border-[#16253F] flex flex-wrap items-center gap-1.5 text-xs text-slate-200">
+            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>
+              {xray.portalMatched
+                ? ar ? 'البوابة الإماراتية الآمنة الموثقة:' : 'Verified safe UAE portal:'
+                : ar ? 'للإبلاغ عبر البوابة الرسمية:' : 'Report it on the official portal:'}
+            </span>
+            <a
+              href={`https://${xray.portal.domain}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-mono font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-2"
+            >
+              <span dir="ltr">{xray.portal.domain}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <span className="text-slate-400">({ar ? xray.portal.name.ar : xray.portal.name.en})</span>
+          </p>
+        </div>
+
         <div>
           <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#E8C766] mb-2 font-mono">
             <BookOpen className="w-3.5 h-3.5" />
@@ -308,6 +377,42 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
             </span>
           </p>
         )}
+
+        <div data-testid="voice-shield" className="rounded-2xl bg-[#060C1A] border border-[#D4AF37]/30 p-4">
+          <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#E8C766] mb-2.5 font-mono">
+            <Languages className="w-3.5 h-3.5" />
+            <span>{ar ? 'لغة الدرع الصوتي للمقيمين' : 'Expat Voice Shield Language'}</span>
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {VOICE_LANGUAGES.map((option) => (
+              <button
+                key={option.code}
+                type="button"
+                aria-pressed={voiceLanguage === option.code}
+                onClick={() => {
+                  setVoiceLanguage(option.code);
+                  speakIn(option.code);
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
+                  voiceLanguage === option.code
+                    ? 'bg-[#D4AF37] border-[#D4AF37] text-[#0B1429]'
+                    : 'bg-[#0E1930] hover:bg-[#16274B] border-[#D4AF37]/40 text-[#F0D98A]'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-slate-400 leading-relaxed">
+            {voiceMissing
+              ? ar
+                ? 'لا يوجد صوت لهذه اللغة على هذا الجهاز، وقد لا يُسمع التنبيه. أضف الصوت من إعدادات الجهاز.'
+                : 'This device has no voice installed for that language, so the alert may be silent. Add the voice in your device settings.'
+              : ar
+              ? 'اختر لغة لسماع التحذير والخطوات الآمنة بها.'
+              : 'Pick a language to hear the warning and safe steps in it.'}
+          </p>
+        </div>
 
         {/* Actions */}
         <div className="flex flex-wrap gap-2.5 pt-1">

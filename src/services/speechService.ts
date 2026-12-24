@@ -41,6 +41,17 @@ declare global {
   }
 }
 
+/** Languages the voice alert can be spoken in */
+export type SpeechLanguage = 'en' | 'ar' | 'hi' | 'ur' | 'tl';
+
+const SPEECH_LOCALE: Record<SpeechLanguage, string> = {
+  en: 'en-US',
+  ar: 'ar-AE',
+  hi: 'hi-IN',
+  ur: 'ur-PK',
+  tl: 'fil-PH',
+};
+
 class SpeechService {
   private recognitionInstance: IWindowSpeechRecognition | null = null;
   private isRecognitionActive = false;
@@ -65,11 +76,18 @@ class SpeechService {
   /**
    * Test available browser voices for current language
    */
-  public getAvailableVoices(lang: Language): SpeechSynthesisVoice[] {
+  public getAvailableVoices(lang: SpeechLanguage): SpeechSynthesisVoice[] {
     if (!this.isSynthesisSupported()) return [];
     const allVoices = window.speechSynthesis.getVoices();
-    const prefix = lang === 'ar' ? 'ar' : 'en';
-    return allVoices.filter((v) => v.lang.toLowerCase().startsWith(prefix));
+    // Tagalog voices are listed as Filipino (fil) in most browsers
+    const prefixes = lang === 'tl' ? ['fil', 'tl'] : [lang];
+    return allVoices.filter((v) => prefixes.some((prefix) => v.lang.toLowerCase().startsWith(prefix)));
+  }
+
+  /** False only when the browser lists its voices and none speaks this language. */
+  public hasVoiceFor(lang: SpeechLanguage): boolean {
+    if (!this.isSynthesisSupported()) return false;
+    return window.speechSynthesis.getVoices().length === 0 || this.getAvailableVoices(lang).length > 0;
   }
 
   /**
@@ -214,7 +232,7 @@ class SpeechService {
    */
   public speak(
     text: string,
-    lang: Language,
+    lang: SpeechLanguage,
     onStart?: () => void,
     onEnd?: () => void
   ): boolean {
@@ -225,7 +243,7 @@ class SpeechService {
     try {
       window.speechSynthesis.cancel(); // Cancel any ongoing speech
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang === 'ar' ? 'ar-AE' : 'en-US';
+      utterance.lang = SPEECH_LOCALE[lang];
       utterance.rate = 0.95; // Slightly slower for crisp cyber-safety advice
       utterance.pitch = 1.0;
 

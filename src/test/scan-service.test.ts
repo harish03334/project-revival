@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   currentRiskScore,
   currentRiskStatus,
@@ -7,6 +7,8 @@ import {
   detectedScamCount,
   voiceAlertText,
   threatCategoryOf,
+  runScan,
+  domainXray,
   type ScanRecord,
 } from '@/services/scanService';
 
@@ -129,5 +131,87 @@ describe('voice alert and notification bell', () => {
     expect(at.every((index) => index >= 0)).toBe(true);
     expect([...at].sort((x, y) => x - y)).toEqual(at);
     expect(text).not.toContain('Call 901');
+  });
+});
+
+describe('saved live answers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+  const reply = (body: unknown, ok = true) =>
+    Promise.resolve({ ok, status: ok ? 200 : 500, text: () => Promise.resolve(JSON.stringify(body)) });
+
+  it('answers the exact same message again from the saved live answer, without a new request', async () => {
+    const fetchMock = vi.fn(() => reply([{ output: answer }]));
+    vi.stubGlobal('fetch', fetchMock);
+    const first = await runScan('Pay AED 14.50 now', 'en');
+    const again = await runScan('Pay AED 14.50 now', 'en');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(again.engine).toBe('live');
+    expect(again.riskScore).toBe(95);
+    expect(again.id).not.toBe(first.id);
+  });
+
+  it('sends a new request for a new message or another language', async () => {
+    const fetchMock = vi.fn(() => reply(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    await runScan('Message one', 'en');
+    await runScan('Message two', 'en');
+    await runScan('Message one', 'ar');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('never saves a built-in rules answer', async () => {
+    const fetchMock = vi.fn(() => reply({ message: 'Error in workflow' }, false));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await runScan('Message one', 'en')).engine).toBe('local');
+    await runScan('Message one', 'en');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('domain and authority x-ray', () => {
+  it('flags a link that does not end in .ae and names the verified portal', () => {
+    const xray = domainXray(answer.user_message);
+    expect(xray.links).toEqual([{ host: 'emiratespost-uae-verify.com', official: false }]);
+    expect(xray.portal.domain).toBe('emiratespost.ae');
+  });
+
+  it('accepts .ae and .gov.ae addresses, but not a lookalike that only starts with one', () => {
+    const links = domainXray('Go to https://www.uaepass.ae or tax.gov.ae, not uaepass.ae.kyc-update.net/login').links;
+    expect(links).toEqual([
+      { host: 'uaepass.ae', official: true },
+      { host: 'tax.gov.ae', official: true },
+      { host: 'uaepass.ae.kyc-update.net', official: false },
+    ]);
+  });
+
+  it('picks the verified portal for each authority and the reporting portal otherwise', () => {
+    const portal = (text: string) => domainXray(text).portal.domain;
+    expect(portal('UAE PASS: verify at uaepass-kyc-update.net')).toBe('uaepass.ae');
+    expect(portal('Salik: recharge your toll account at salik-pay.com')).toBe('salik.ae');
+    expect(portal('UAE Central Bank: your bank account is frozen')).toBe('centralbank.ae');
+    expect(portal('Dubai Police: unpaid fine')).toBe('ecrime.ae');
+    expect(domainXray('You won a prize')).toMatchObject({ portal: { domain: 'ecrime.ae' }, portalMatched: false, links: [] });
+  });
+});
+
+describe('expat voice shield languages', () => {
+  const high: ScanRecord = { ...parseWebhookResponse(answer, 'x'), id: 'v', timestamp: 0, language: 'en', engine: 'live' };
+
+  it('speaks the warning and safe steps in Hindi, Urdu and Tagalog', () => {
+    expect(voiceAlertText(high, 'hi')).toContain('किसी भी लिंक पर क्लिक न करें');
+    expect(voiceAlertText(high, 'ur')).toContain('کسی بھی لنک پر کلک نہ کریں');
+    expect(voiceAlertText(high, 'tl')).toContain('Huwag mag-click ng anumang link');
+    for (const lang of ['hi', 'ur', 'tl', 'ar'] as const) {
+      expect(voiceAlertText(high, lang)).toContain('95');
+      expect(voiceAlertText(high, lang)).toContain('901');
+    }
+  });
+
+  it('keeps the full explanation in the language of the scan', () => {
+    expect(voiceAlertText(high, 'en')).toBe(voiceAlertText(high));
   });
 });

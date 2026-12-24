@@ -16,6 +16,10 @@ import {
   RotateCcw,
   Loader2,
   Zap,
+  QrCode,
+  ImageUp,
+  User,
+  Building2,
 } from 'lucide-react';
 import { Language, NavigationTab } from '../types';
 import { translations } from '../localization/translations';
@@ -34,37 +38,71 @@ import {
   UaeWavingFlag,
 } from './common/UaeVisuals';
 import { VerdictCard } from './VerdictCard';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { readImageForScan } from '@/services/imageScanService';
 import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
 
 const dubaiHeroSkyline = dubaiHeroAsset.url;
 
-// One-click demo messages for judges
-const DEMO_SCAMS = [
-  {
-    label: 'Fake Emirates Post Fee',
-    labelAr: 'رسوم بريد الإمارات المزيفة',
-    text: 'Emirates Post: Pay AED 14.50 customs fee at emiratespost-uae-verify.com',
-  },
-  {
-    label: 'Fake UAE Pass Alert',
-    labelAr: 'تنبيه UAE PASS المزيف',
-    text: 'UAE PASS: Your digital ID will be suspended in 2 hours. Verify biometrics now at uaepass-kyc-update.net',
-  },
-  {
-    label: 'Fake Central Bank KYC',
-    labelAr: 'تحديث بيانات المصرف المركزي المزيف',
-    text: 'UAE Central Bank: Your bank account is frozen due to EID expiry. Call +971509981234 immediately.',
-  },
-  {
-    label: 'Fake Dubai Police Fine',
-    labelAr: 'غرامة شرطة دبي المزيفة',
-    text: 'Dubai Police: You have an unpaid AED 500 traffic fine. Pay immediately at dubai-police-fines-verify.com to avoid arrest.',
-  },
-  {
-    label: 'Safe Bank Notification',
-    labelAr: 'إشعار بنكي آمن',
-    text: 'Your monthly bank statement is ready. View it in your bank’s official mobile app. This is an informational notification; no reply or action is required.',
-  },
+export type ShieldMode = 'individual' | 'business';
+
+interface DemoScam {
+  label: string;
+  labelAr: string;
+  text: string;
+}
+
+// One-click demo messages for judges, by shield mode
+const DEMO_SCAMS: Record<ShieldMode, DemoScam[]> = {
+  individual: [
+    {
+      label: 'Fake Emirates Post Fee',
+      labelAr: 'رسوم بريد الإمارات المزيفة',
+      text: 'Emirates Post: Pay AED 14.50 customs fee at emiratespost-uae-verify.com',
+    },
+    {
+      label: 'Fake UAE Pass Alert',
+      labelAr: 'تنبيه UAE PASS المزيف',
+      text: 'UAE PASS: Your digital ID will be suspended in 2 hours. Verify biometrics now at uaepass-kyc-update.net',
+    },
+    {
+      label: 'Fake Dubai Police Fine',
+      labelAr: 'غرامة شرطة دبي المزيفة',
+      text: 'Dubai Police: You have an unpaid AED 500 traffic fine. Pay immediately at dubai-police-fines-verify.com to avoid arrest.',
+    },
+    {
+      label: 'Simulate Phone Call (Phase 2 Call Guardian)',
+      labelAr: 'محاكاة مكالمة هاتفية (حارس المكالمات - المرحلة 2)',
+      text: 'Phone call transcript: "This is Dubai Police calling. Your Emirates ID is linked to a money laundering case. Stay on the line and read me the OTP sent to your phone to verify your identity, or you will be arrested today."',
+    },
+    {
+      label: 'Safe Bank Notification',
+      labelAr: 'إشعار بنكي آمن',
+      text: 'Your monthly bank statement is ready. View it in your bank’s official mobile app. This is an informational notification; no reply or action is required.',
+    },
+  ],
+  business: [
+    {
+      label: 'Fake DED Trade License Renewal',
+      labelAr: 'تجديد الرخصة التجارية المزيف',
+      text: 'DED Dubai: Your trade license expires today. Renew now and pay AED 2,150 at ded-license-renew-uae.com to avoid an AED 10,000 fine and business closure.',
+    },
+    {
+      label: 'Fake FTA VAT Penalty Link',
+      labelAr: 'رابط غرامة ضريبة القيمة المضافة المزيف',
+      text: 'FTA: Your company has an unpaid VAT penalty of AED 4,870. Settle within 24 hours at fta-vat-penalty-pay.net or your tax registration will be suspended.',
+    },
+    {
+      label: 'Supplier IBAN Change Fraud (BEC)',
+      labelAr: 'احتيال تغيير آيبان المورّد',
+      text: 'Dear Accounts team, please note our bank details have changed. Send the pending invoice payment of AED 86,400 to our new IBAN AE07 0331 2345 6789 0123 456 today. Do not call to confirm, I am in meetings all day. Regards, Supplier Finance Manager',
+    },
+  ],
+};
+
+const SHIELD_MODES: Array<{ mode: ShieldMode; label: string; labelAr: string; icon: React.ReactNode }> = [
+  { mode: 'individual', label: 'Individual / Tourist Shield', labelAr: 'درع الأفراد والسياح', icon: <User className="w-3.5 h-3.5" /> },
+  { mode: 'business', label: 'UAE SME & Business Shield', labelAr: 'درع الشركات الصغيرة والأعمال', icon: <Building2 className="w-3.5 h-3.5" /> },
 ];
 
 interface MainDashboardProps {
@@ -90,6 +128,15 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   const [textInput, setTextInput] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const scanInFlight = useRef(false);
+  const [shieldMode, setShieldMode] = useState<ShieldMode>('individual');
+  // Screenshot / QR scanner
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [isReadingImage, setIsReadingImage] = useState(false);
+  const imageInFlight = useRef(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const busy = isAnalyzing || isReadingImage;
   const [activeScan, setActiveScan] = useState<ScanRecord | null>(null);
   // The scan that just came back, so only a new verdict is read aloud by itself
   const [freshScanId, setFreshScanId] = useState<string | null>(null);
@@ -159,7 +206,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
 
   const handleAnalyze = async (overrideText?: string) => {
     const textToScan = (overrideText || textInput || transcript).trim();
-    if (!textToScan || scanInFlight.current) return;
+    if (!textToScan || scanInFlight.current || imageInFlight.current) return;
     scanInFlight.current = true;
 
     if (recognitionStatus === 'listening') {
@@ -177,6 +224,37 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     } finally {
       scanInFlight.current = false;
       setIsAnalyzing(false);
+    }
+  };
+
+  // Reads the QR link and visible text out of an image, then scans what it found
+  const handleImage = async (source: Blob | 'sample') => {
+    if (scanInFlight.current || imageInFlight.current) return;
+    imageInFlight.current = true;
+    setIsReadingImage(true);
+    setImageError(null);
+    setPickerOpen(false);
+    try {
+      const found = await readImageForScan(source, language);
+      setImagePreview(found.previewUrl);
+      if (!found.message) {
+        setImageError(
+          language === 'ar'
+            ? 'لم يُعثر على رمز QR أو نص مقروء في هذه الصورة.'
+            : 'No QR code or readable text was found in this image.',
+        );
+        return;
+      }
+      setTranscript('');
+      setTextInput(found.message);
+      imageInFlight.current = false;
+      await handleAnalyze(found.message);
+    } catch (error) {
+      console.error('[Kural Kavasam] The image could not be read.', error);
+      setImageError(language === 'ar' ? 'تعذرت قراءة هذه الصورة.' : 'This image could not be read.');
+    } finally {
+      imageInFlight.current = false;
+      setIsReadingImage(false);
     }
   };
 
@@ -413,6 +491,30 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
 
         {/* Bottom Message Input Bar (Matching Image 1) */}
         <div className="relative z-20 max-w-2xl w-full mx-auto">
+          {/* Who is being protected: decides which quick tests are offered */}
+          <div
+            role="group"
+            aria-label={language === 'ar' ? 'وضع الحماية' : 'Shield mode'}
+            className="mb-3 mx-auto w-fit max-w-full flex flex-wrap justify-center gap-1 p-1 rounded-full bg-[#0B152B]/95 border border-[#D4AF37]/40 backdrop-blur-md"
+          >
+            {SHIELD_MODES.map((option) => (
+              <button
+                key={option.mode}
+                type="button"
+                aria-pressed={shieldMode === option.mode}
+                onClick={() => setShieldMode(option.mode)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold transition-colors ${
+                  shieldMode === option.mode
+                    ? 'bg-[#D4AF37] text-[#0B1429]'
+                    : 'text-[#F0D98A] hover:bg-[#1A1408]'
+                }`}
+              >
+                {option.icon}
+                <span>{language === 'ar' ? option.labelAr : option.label}</span>
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center bg-[#0B152B]/95 rounded-2xl border border-[#22365A] p-2 pl-4 rtl:pl-2 rtl:pr-4 shadow-2xl backdrop-blur-md">
             <Keyboard className="w-5 h-5 text-slate-400 shrink-0" />
             <input
@@ -429,9 +531,65 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               }
               className="w-full bg-transparent border-0 px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0"
             />
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  disabled={busy}
+                  aria-label={language === 'ar' ? 'فحص لقطة شاشة أو رمز QR' : 'Scan Screenshot / QR'}
+                  className="h-10 px-2.5 mr-2 rounded-xl inline-flex items-center gap-1.5 shrink-0 text-[11px] font-bold bg-[#1A1408] hover:bg-[#2A200C] border border-[#D4AF37]/60 text-[#F0D98A] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {isReadingImage ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />}
+                  <span className="max-w-[5.5rem] @3xl:max-w-none @3xl:whitespace-nowrap text-left text-[10px] @3xl:text-[11px] leading-tight">
+                    {language === 'ar' ? 'فحص لقطة / QR' : 'Scan Screenshot / QR'}
+                  </span>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B1429] border border-[#D4AF37]/60 text-slate-200 p-4 space-y-2.5 shadow-2xl"
+              >
+                <p className="text-xs font-bold text-[#F0D98A]">
+                  {language === 'ar' ? 'فحص لقطة شاشة أو رمز QR للدفع' : 'Scan a screenshot or payment QR code'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#0E1930] hover:bg-[#16274B] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors"
+                >
+                  <ImageUp className="w-4 h-4" />
+                  <span>{language === 'ar' ? 'اختر صورة (PNG أو JPG أو WEBP)' : 'Choose Image (PNG, JPG, WEBP)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleImage('sample')}
+                  className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-[#98722B] via-[#7B591E] to-[#593E12] hover:brightness-110 text-white ring-1 ring-[#D4AF37]/50 transition"
+                >
+                  <QrCode className="w-4 h-4" />
+                  <span>{language === 'ar' ? 'جرّب صورة QR إماراتية مزيفة' : 'Try Sample Fake UAE QR Image'}</span>
+                </button>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  {language === 'ar'
+                    ? 'تُقرأ الصورة داخل متصفحك. يُرسل للفحص رابط رمز QR والنص المقروء فقط.'
+                    : 'The image is read inside your browser. Only the QR code link and the readable text are sent for the scan.'}
+                </p>
+              </PopoverContent>
+            </Popover>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              aria-label={language === 'ar' ? 'رفع لقطة شاشة أو صورة QR' : 'Upload screenshot or QR image'}
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (file) void handleImage(file);
+              }}
+            />
             <button
               onClick={() => void handleAnalyze()}
-              disabled={isAnalyzing || (!textInput.trim() && !transcript.trim())}
+              disabled={busy || (!textInput.trim() && !transcript.trim())}
               className="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition-transform active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
               aria-label="Send Analysis"
             >
@@ -445,7 +603,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               <Zap className="w-3 h-3" />
               <span>{language === 'ar' ? 'اختبار سريع' : 'Quick test'}</span>
             </span>
-            {DEMO_SCAMS.map((demo) => (
+            {DEMO_SCAMS[shieldMode].map((demo) => (
               <button
                 key={demo.label}
                 onClick={() => {
@@ -453,7 +611,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                   setTextInput(demo.text);
                   void handleAnalyze(demo.text);
                 }}
-                disabled={isAnalyzing}
+                disabled={busy}
                 title={demo.text}
                 className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#1A1408]/90 hover:bg-[#2A200C] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors backdrop-blur-sm disabled:opacity-50"
               >
@@ -461,6 +619,29 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               </button>
             ))}
           </div>
+          {isReadingImage && (
+            <p role="status" className="mt-2 text-center text-[11px] text-[#F0D98A] font-mono">
+              {language === 'ar' ? 'جارٍ قراءة رمز QR والنص من الصورة...' : 'Reading the QR code and text in the image...'}
+            </p>
+          )}
+          {(imageError || (imagePreview && !isReadingImage)) && (
+            <div className="mt-2 flex items-center justify-center gap-2 text-[11px]">
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt={language === 'ar' ? 'الصورة التي تم فحصها' : 'Scanned image'}
+                  className="w-10 h-10 rounded-lg object-cover border border-[#D4AF37]/50"
+                />
+              )}
+              {imageError ? (
+                <span role="alert" className="text-rose-300">{imageError}</span>
+              ) : (
+                <span className="text-slate-300">
+                  {language === 'ar' ? 'تم استخراج محتوى الصورة وإرساله للفحص.' : 'Image content was read and sent for the scan.'}
+                </span>
+              )}
+            </div>
+          )}
           {isAnalyzing && (
             <p role="status" className="mt-2 text-center text-[11px] text-emerald-300 font-mono">
               {language === 'ar' ? 'جارٍ التحقق من قاعدة المعرفة الإماراتية...' : 'Analyzing via UAE Knowledge Base...'}
@@ -547,6 +728,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               setActiveScan(null);
               setTextInput('');
               setTranscript('');
+              setImagePreview(null);
+              setImageError(null);
             }}
           />
         </div>

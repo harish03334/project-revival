@@ -182,12 +182,54 @@ export function localToScan(assessment: AssessmentResult, language: Language): S
   };
 }
 
+export const SCAN_CACHE_STORAGE_KEY = 'kural_kavasam_uae_scan_cache';
+const SCAN_CACHE_LIMIT = 100;
+
+const cacheKey = (message: string, language: Language) => `${language}|${message.trim().replace(/\s+/g, ' ')}`;
+
+function readCache(): Record<string, ScanVerdict> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(SCAN_CACHE_STORAGE_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, ScanVerdict>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+/** A live answer saved earlier for exactly this message in this language, if any. */
+export function readCachedVerdict(message: string, language: Language): ScanVerdict | null {
+  const saved = readCache()[cacheKey(message, language)];
+  return saved && typeof saved.riskScore === 'number' ? saved : null;
+}
+
+/** Keeps a live answer so the same message is not sent to the workflow twice. */
+function saveCachedVerdict(message: string, language: Language, verdict: ScanVerdict) {
+  try {
+    const cache = readCache();
+    const key = cacheKey(message, language);
+    delete cache[key];
+    cache[key] = verdict;
+    const keys = Object.keys(cache);
+    for (const oldKey of keys.slice(0, Math.max(0, keys.length - SCAN_CACHE_LIMIT))) delete cache[oldKey];
+    localStorage.setItem(SCAN_CACHE_STORAGE_KEY, JSON.stringify(cache));
+  } catch {
+    // Storage is full or blocked: the scan still works, it is just not remembered
+  }
+}
+
 /**
- * Sends the message to the live scam-check service. Any answer that carries a verdict
+ * Sends the message to the live scam-check service. A message that already got a live
+ * answer in the same language is answered from the saved copy without a new request. Any answer that carries a verdict
  * counts as live; the built-in rules step in only when the request fails or the
  * service answers without a verdict.
  */
 export async function runScan(message: string, language: Language): Promise<ScanRecord> {
+  const saved = readCachedVerdict(message, language);
+  if (saved) {
+    return { ...saved, userMessage: message, id: newId(), timestamp: Date.now(), language, engine: 'live' };
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
@@ -208,6 +250,7 @@ export async function runScan(message: string, language: Language): Promise<Scan
           : `The n8n workflow answered with error ${response.status}: ${body.slice(0, 300) || '(empty)'}`,
       );
     }
+    saveCachedVerdict(message, language, verdict);
     // The card quotes exactly what was scanned, whatever the workflow echoes back
     return { ...verdict, userMessage: message, id: newId(), timestamp: Date.now(), language, engine: 'live' };
   } catch (error) {
@@ -310,11 +353,89 @@ export const warningSummary = (scan: ScanRecord) =>
 
 const sentence = (text: string) => text.trim().replace(/[.!?؟،\s]+$/u, '');
 
+export type VoiceLanguage = 'en' | 'ar' | 'hi' | 'ur' | 'tl';
+
+export const VOICE_LANGUAGES: Array<{ code: VoiceLanguage; label: string }> = [
+  { code: 'en', label: 'English' },
+  { code: 'ar', label: 'العربية' },
+  { code: 'hi', label: 'हिन्दी (Hindi)' },
+  { code: 'ur', label: 'اردو (Urdu)' },
+  { code: 'tl', label: 'Tagalog' },
+];
+
+const VOICE_LEVEL: Record<VoiceLanguage, Record<ScanRiskLevel, string>> = {
+  en: { High: 'High Risk', Medium: 'Medium Risk', Low: 'Low Risk' },
+  ar: { High: 'خطورة عالية', Medium: 'خطورة متوسطة', Low: 'خطورة منخفضة' },
+  hi: { High: 'उच्च जोखिम', Medium: 'मध्यम जोखिम', Low: 'कम जोखिम' },
+  ur: { High: 'زیادہ خطرہ', Medium: 'درمیانہ خطرہ', Low: 'کم خطرہ' },
+  tl: { High: 'Mataas na panganib', Medium: 'Katamtamang panganib', Low: 'Mababang panganib' },
+};
+
+const VOICE_SCAM_TYPE: Record<ThreatCategory, Record<VoiceLanguage, string>> = {
+  delivery: {
+    en: 'delivery and customs fee scam',
+    ar: 'احتيال رسوم التوصيل والجمارك',
+    hi: 'डिलीवरी और कस्टम शुल्क की धोखाधड़ी',
+    ur: 'ڈیلیوری اور کسٹم فیس کا فراڈ',
+    tl: 'scam sa delivery at customs fee',
+  },
+  uaepass: {
+    en: 'UAE Pass and government impersonation scam',
+    ar: 'احتيال انتحال الهوية الرقمية والجهات الحكومية',
+    hi: 'यूएई पास और सरकारी विभाग के नाम पर धोखाधड़ी',
+    ur: 'یو اے ای پاس اور سرکاری ادارے کے نام پر فراڈ',
+    tl: 'scam na nagpapanggap na UAE Pass o ahensya ng gobyerno',
+  },
+  banking: {
+    en: 'bank impersonation scam',
+    ar: 'احتيال انتحال صفة البنك',
+    hi: 'बैंक के नाम पर धोखाधड़ी',
+    ur: 'بینک کے نام پر فراڈ',
+    tl: 'scam na nagpapanggap na bangko',
+  },
+  phishing: {
+    en: 'phishing scam',
+    ar: 'احتيال تصيّد',
+    hi: 'फ़िशिंग धोखाधड़ी',
+    ur: 'فشنگ فراڈ',
+    tl: 'phishing scam',
+  },
+};
+
 /**
- * What the voice alert says, in the language the scan was made in:
- * the risk score and scam type, why it is a scam, then the first safe action.
+ * Standard spoken warning and safe steps in the listener's own language. Used when the
+ * listener's language differs from the language the scan answer was written in.
  */
-export function voiceAlertText(scan: ScanRecord): string {
+function standardVoiceAlert(scan: ScanRecord, lang: VoiceLanguage): string {
+  const level = VOICE_LEVEL[lang][scan.riskLevel];
+  const n = scan.riskScore;
+  const category = scan.riskLevel === 'Low' ? null : threatCategoryOf(scan);
+  const type = category ? VOICE_SCAM_TYPE[category][lang] : null;
+  if (scan.riskLevel === 'Low') {
+    return {
+      en: `Scan result. ${level}, risk score ${n} out of 100. No warning signs were found in this message. Still, never share one-time passwords or card details.`,
+      ar: `نتيجة الفحص. ${level}، درجة الخطورة ${n} من مئة. لم تُرصد علامات تحذير في هذه الرسالة. مع ذلك لا تشارك رمز التحقق أو بيانات البطاقة أبداً.`,
+      hi: `जांच का परिणाम। ${level}, जोखिम स्कोर 100 में से ${n}। इस संदेश में कोई चेतावनी संकेत नहीं मिला। फिर भी ओटीपी या कार्ड की जानकारी कभी किसी को न बताएं।`,
+      ur: `جانچ کا نتیجہ۔ ${level}، خطرے کا اسکور 100 میں سے ${n}۔ اس پیغام میں کوئی انتباہی علامت نہیں ملی۔ پھر بھی او ٹی پی یا کارڈ کی معلومات کبھی کسی کو نہ بتائیں۔`,
+      tl: `Resulta ng scan. ${level}, risk score ${n} sa 100. Walang nakitang babala sa mensaheng ito. Gayunpaman, huwag kailanman ibigay ang OTP o detalye ng card.`,
+    }[lang];
+  }
+  return {
+    en: `Warning. ${level}, risk score ${n} out of 100. ${type ? `This looks like a ${type}. ` : ''}Do not click any link. Do not share one-time passwords, card details or your Emirates ID, and do not pay. Check only on the official website or app. To report, call Dubai Police eCrime on 901 or Abu Dhabi Aman on 800 2626.`,
+    ar: `تحذير. ${level}، درجة الخطورة ${n} من مئة. ${type ? `يبدو هذا ${type}. ` : ''}لا تضغط على أي رابط. لا تشارك رمز التحقق أو بيانات البطاقة أو الهوية الإماراتية، ولا تدفع أي مبلغ. تحقق فقط من الموقع أو التطبيق الرسمي. للإبلاغ اتصل بشرطة دبي على 901 أو بخدمة أمان أبوظبي على 800 2626.`,
+    hi: `चेतावनी। ${level}, जोखिम स्कोर 100 में से ${n}। ${type ? `यह ${type} लगती है। ` : ''}किसी भी लिंक पर क्लिक न करें। ओटीपी, कार्ड की जानकारी या एमिरेट्स आईडी किसी को न बताएं, और कोई भुगतान न करें। केवल आधिकारिक वेबसाइट या ऐप पर ही जांच करें। शिकायत के लिए दुबई पुलिस ई-क्राइम को 901 पर या अबू धाबी अमान सेवा को 800 2626 पर कॉल करें।`,
+    ur: `خبردار۔ ${level}، خطرے کا اسکور 100 میں سے ${n}۔ ${type ? `یہ ${type} لگتا ہے۔ ` : ''}کسی بھی لنک پر کلک نہ کریں۔ او ٹی پی، کارڈ کی معلومات یا ایمریٹس آئی ڈی کسی کو نہ بتائیں، اور کوئی ادائیگی نہ کریں۔ صرف سرکاری ویب سائٹ یا ایپ پر تصدیق کریں۔ شکایت کے لیے دبئی پولیس ای کرائم کو 901 پر یا ابوظہبی امان سروس کو 800 2626 پر کال کریں۔`,
+    tl: `Babala. ${level}, risk score ${n} sa 100. ${type ? `Mukhang ${type} ito. ` : ''}Huwag mag-click ng anumang link. Huwag ibigay ang OTP, detalye ng card o Emirates ID, at huwag magbayad. Mag-verify lamang sa opisyal na website o app. Para mag-report, tumawag sa Dubai Police eCrime sa 901 o sa Abu Dhabi Aman sa 800 2626.`,
+  }[lang];
+}
+
+/**
+ * What the voice alert says. In the language the scan was made in: the risk score and
+ * scam type, why it is a scam, then the first safe action. In any other listener
+ * language: the standard warning and safe steps in that language.
+ */
+export function voiceAlertText(scan: ScanRecord, voiceLanguage: VoiceLanguage = scan.language): string {
+  if (voiceLanguage !== scan.language) return standardVoiceAlert(scan, voiceLanguage);
   const ar = scan.language === 'ar';
   const risky = scan.riskLevel !== 'Low';
   const type = scamTypeLabel(scan, scan.language);
@@ -350,4 +471,53 @@ const SOURCE_ARTICLES: Array<[string, RegExp]> = [
 /** Knowledge Centre article that explains a retrieved source, if one fits. */
 export function knowledgeArticleForSource(source: string): string | null {
   return SOURCE_ARTICLES.find(([, pattern]) => pattern.test(source))?.[0] ?? null;
+}
+
+export interface OfficialPortal {
+  domain: string;
+  name: { en: string; ar: string };
+}
+
+/** Verified UAE portals, with the words in a message that point to each one. */
+const OFFICIAL_PORTALS: Array<OfficialPortal & { pattern: RegExp }> = [
+  {
+    domain: 'emiratespost.ae',
+    name: { en: 'Emirates Post', ar: 'بريد الإمارات' },
+    pattern: /emirates[\s-]*post|parcel|courier|customs|delivery|shipment/i,
+  },
+  { domain: 'uaepass.ae', name: { en: 'UAE PASS', ar: 'الهوية الرقمية' }, pattern: /uae[\s-]*pass|digital id|biometric/i },
+  { domain: 'salik.ae', name: { en: 'Salik', ar: 'سالك' }, pattern: /salik|toll/i },
+  { domain: 'ecrime.ae', name: { en: 'Dubai Police eCrime', ar: 'الجرائم الإلكترونية - شرطة دبي' }, pattern: /police|ecrime/i },
+  {
+    domain: 'centralbank.ae',
+    name: { en: 'Central Bank of the UAE', ar: 'مصرف الإمارات المركزي' },
+    pattern: /bank|kyc|iban/i,
+  },
+];
+const REPORTING_PORTAL = OFFICIAL_PORTALS[3]!;
+
+export interface DomainXray {
+  /** Every web address found in the message; official is true only for .ae and .gov.ae addresses */
+  links: Array<{ host: string; official: boolean }>;
+  /** The verified UAE portal to use instead */
+  portal: OfficialPortal;
+  /** False when the message names no known authority, so the portal is the reporting one */
+  portalMatched: boolean;
+}
+
+const LINK_PATTERN = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\b/gi;
+
+/** Checks every link in a message against the official .ae / .gov.ae endings. */
+export function domainXray(message: string): DomainXray {
+  const hosts = new Set<string>();
+  for (const match of message.match(LINK_PATTERN) ?? []) {
+    hosts.add(match.replace(/^https?:\/\//i, '').replace(/^www\./i, '').toLowerCase());
+  }
+  const matched = OFFICIAL_PORTALS.find((portal) => portal.pattern.test(message));
+  const { domain, name } = matched ?? REPORTING_PORTAL;
+  return {
+    links: [...hosts].map((host) => ({ host, official: host.endsWith('.ae') })),
+    portal: { domain, name },
+    portalMatched: Boolean(matched),
+  };
 }
