@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Mic,
   MicOff,
@@ -14,32 +14,56 @@ import {
   CheckCircle2,
   AlertOctagon,
   RotateCcw,
+  Loader2,
+  Zap,
 } from 'lucide-react';
-import { AssessmentResult, Language, NavigationTab } from '../types';
+import { Language, NavigationTab } from '../types';
 import { translations } from '../localization/translations';
 import { RecognitionStatus, speechService } from '../services/speechService';
-import { assessScam } from '../engine/scamRules';
+import {
+  ScanRecord,
+  currentSafetyScore,
+  relativeTime,
+  runScan,
+  safetyStatus,
+} from '../services/scanService';
 import {
   UaeGeometricPattern,
   DubaiSkylineIllustration,
   UaeWavingFlag,
 } from './common/UaeVisuals';
-import { AssessmentCard } from './AssessmentCard';
+import { VerdictCard } from './VerdictCard';
 import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
 
 const dubaiHeroSkyline = dubaiHeroAsset.url;
 
+// One-click demo messages for judges
+const DEMO_SCAMS = [
+  {
+    label: 'Fake Emirates Post Fee',
+    text: 'Emirates Post: Pay AED 14.50 customs fee at emiratespost-uae-verify.com',
+  },
+  {
+    label: 'Fake UAE Pass Alert',
+    text: 'UAE PASS: Your digital ID will be suspended in 2 hours. Verify biometrics now at uaepass-kyc-update.net',
+  },
+  {
+    label: 'Fake Central Bank KYC',
+    text: 'UAE Central Bank: Your bank account is frozen due to EID expiry. Call +971509981234 immediately.',
+  },
+];
+
 interface MainDashboardProps {
   language: Language;
-  onAssessmentCompleted: (assessment: AssessmentResult) => void;
-  sessionAssessments: AssessmentResult[];
+  scans: ScanRecord[];
+  onScanCompleted: (scan: ScanRecord) => void;
   setCurrentTab: (tab: NavigationTab) => void;
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
   language,
-  onAssessmentCompleted,
-  sessionAssessments,
+  scans,
+  onScanCompleted,
   setCurrentTab,
 }) => {
   const t = translations[language];
@@ -49,7 +73,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   const [transcript, setTranscript] = useState<string>('');
   const [textInput, setTextInput] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
-  const [activeAssessment, setActiveAssessment] = useState<AssessmentResult | null>(null);
+  const [activeScan, setActiveScan] = useState<ScanRecord | null>(null);
+  const verdictRef = useRef<HTMLDivElement>(null);
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
   // Check Web Speech support
@@ -59,47 +84,29 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     setIsSpeechSupported(speechService.isRecognitionSupported());
   }, []);
 
-  // Dynamic Session Score calculation
-  const highThreatCount = sessionAssessments.filter((a) => a.riskLevel === 'high').length;
-  const mediumThreatCount = sessionAssessments.filter((a) => a.riskLevel === 'medium').length;
-  const totalScans = sessionAssessments.length;
+  // Safety Score follows the latest real scan: 100 minus its risk score
+  const safetyScore = currentSafetyScore(scans);
+  const status = safetyStatus(safetyScore);
+  const statusColor = status === 'safe' ? '#34D399' : status === 'caution' ? '#F59E0B' : '#F43F5E';
+  const statusLabel =
+    status === 'safe'
+      ? language === 'ar' ? 'آمن جداً' : 'Very Safe'
+      : status === 'caution'
+      ? language === 'ar' ? 'يُنصح بالحذر' : 'Caution Advised'
+      : language === 'ar' ? 'تم رصد خطر عالٍ' : 'High Risk Detected';
+  const statusMessage =
+    scans.length === 0 || status === 'safe'
+      ? language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.'
+      : status === 'caution'
+      ? language === 'ar' ? 'علامات مشبوهة في آخر فحص.' : 'Suspicious signs in your last scan.'
+      : language === 'ar' ? 'آخر فحص: احتيال عالي الخطورة.' : 'Your last scan is a high-risk scam.';
 
-  const safetyScore =
-    totalScans === 0
-      ? 100
-      : Math.max(20, Math.round(100 - (highThreatCount * 35 + mediumThreatCount * 15)));
-
-  // Initial Sample Recent Activity cards matching Image 1
-  const defaultRecentActivity = [
-    {
-      id: 'default-1',
-      category: 'sms',
-      categoryLabel: language === 'ar' ? 'رسالة آمنة' : 'Safe Message',
-      timeLabel: language === 'ar' ? 'منذ دقيقتين' : '2 mins ago',
-      riskLevel: 'low' as const,
-    },
-    {
-      id: 'default-2',
-      category: 'call',
-      categoryLabel: language === 'ar' ? 'مكالمة مشبوهة' : 'Suspicious Call',
-      timeLabel: language === 'ar' ? 'منذ 5 دقائق' : '5 mins ago',
-      riskLevel: 'medium' as const,
-    },
-    {
-      id: 'default-3',
-      category: 'link',
-      categoryLabel: language === 'ar' ? 'رابط آمن' : 'Safe Link',
-      timeLabel: language === 'ar' ? 'منذ 10 دقائق' : '10 mins ago',
-      riskLevel: 'low' as const,
-    },
-    {
-      id: 'default-4',
-      category: 'sms',
-      categoryLabel: language === 'ar' ? 'رسالة عالية الخطورة' : 'High Risk Message',
-      timeLabel: language === 'ar' ? 'منذ 15 دقيقة' : '15 mins ago',
-      riskLevel: 'high' as const,
-    },
-  ];
+  // Keeps "2 mins ago" labels fresh
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleStartListening = async () => {
     setPermissionError(null);
@@ -132,9 +139,9 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     setRecognitionStatus('stopped');
   };
 
-  const handleAnalyze = (overrideText?: string) => {
-    const textToScan = overrideText || textInput || transcript;
-    if (!textToScan.trim()) return;
+  const handleAnalyze = async (overrideText?: string) => {
+    const textToScan = (overrideText || textInput || transcript).trim();
+    if (!textToScan || isAnalyzing) return;
 
     if (recognitionStatus === 'listening') {
       speechService.stopListening();
@@ -142,20 +149,27 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     }
 
     setIsAnalyzing(true);
-    const result = assessScam(textToScan, language);
-    result.inputType = transcript && !textInput ? 'voice' : 'text';
-
-    setActiveAssessment(result);
-    onAssessmentCompleted(result);
-    setIsAnalyzing(false);
+    try {
+      const scan = await runScan(textToScan, language);
+      setNow(Date.now());
+      setActiveScan(scan);
+      onScanCompleted(scan);
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
+
+  // Bring the verdict into view once it appears
+  useEffect(() => {
+    if (activeScan) verdictRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [activeScan]);
 
   return (
     <div className="space-y-6">
       {/* =========================================================================
           MAIN HERO PANEL (Exact Reproduction of Image 1)
           ========================================================================= */}
-      <div className="relative rounded-3xl bg-[#070D1B] border border-[#1C2C48] p-6 sm:p-8 lg:p-10 shadow-2xl overflow-hidden min-h-[480px] flex flex-col justify-between">
+      <div className="relative rounded-3xl bg-[#070D1B] border border-[#1C2C48] p-5 sm:p-6 xl:p-8 shadow-2xl overflow-hidden min-h-[480px] @container">
         {/* Real High-Resolution Photographic Dubai Skyline Backdrop (Burj Khalifa & Marina at Night) */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <img
@@ -175,6 +189,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <UaeGeometricPattern className="w-full h-full" opacity={0.25} />
         </div>
 
+        <div className="relative z-20 flex flex-col @xl:flex-row gap-5 min-h-[430px]">
+        <div className="flex-1 min-w-0 flex flex-col justify-between">
         {/* Central Content */}
         <div className="relative z-20 flex flex-col items-center text-center max-w-3xl mx-auto pt-2">
           {/* UAE Cyber Safety Platform Badge (Matching Image 1) */}
@@ -191,7 +207,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           </div>
 
           {/* Main Headline (Matching Image 1: Exact 2 Lines) */}
-          <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-black text-white tracking-tight leading-[1.2] drop-shadow-md">
+          <h1 className="text-2xl @xl:text-3xl @4xl:text-4xl @6xl:text-[44px] font-black text-white tracking-tight leading-[1.2] drop-shadow-md">
             {language === 'ar' ? (
               <>
                 <span className="block">احمِ نفسك من</span>
@@ -383,7 +399,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAnalyze();
+                if (e.key === 'Enter') void handleAnalyze();
               }}
               placeholder={
                 language === 'ar'
@@ -393,18 +409,47 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               className="w-full bg-transparent border-0 px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0"
             />
             <button
-              onClick={() => handleAnalyze()}
-              disabled={!textInput.trim() && !transcript.trim()}
+              onClick={() => void handleAnalyze()}
+              disabled={isAnalyzing || (!textInput.trim() && !transcript.trim())}
               className="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition-transform active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
               aria-label="Send Analysis"
             >
-              <Send className="w-4 h-4" />
+              {isAnalyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </div>
+
+          {/* Judge demo mode: one-click UAE scam simulator */}
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <span className="flex items-center gap-1 text-[10px] font-mono uppercase tracking-wide text-[#D4AF37]">
+              <Zap className="w-3 h-3" />
+              <span>{language === 'ar' ? 'اختبار سريع' : 'Quick test'}</span>
+            </span>
+            {DEMO_SCAMS.map((demo) => (
+              <button
+                key={demo.label}
+                onClick={() => {
+                  setTranscript('');
+                  setTextInput(demo.text);
+                  void handleAnalyze(demo.text);
+                }}
+                disabled={isAnalyzing}
+                title={demo.text}
+                className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#1A1408]/90 hover:bg-[#2A200C] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors backdrop-blur-sm disabled:opacity-50"
+              >
+                {demo.label}
+              </button>
+            ))}
+          </div>
+          {isAnalyzing && (
+            <p role="status" className="mt-2 text-center text-[11px] text-emerald-300 font-mono">
+              {language === 'ar' ? 'جارٍ التحقق من قاعدة المعرفة الإماراتية...' : 'Checking against the UAE scam knowledge base...'}
+            </p>
+          )}
+        </div>
         </div>
 
         {/* Floating Session Safety Score Card (Top Right of Hero on Desktop - Matching Image 1) */}
-        <div className="hidden lg:block absolute top-6 right-6 rtl:right-auto rtl:left-6 z-20 w-60 p-4 rounded-2xl bg-[#081226]/90 border border-[#1E3052] shadow-2xl backdrop-blur-md">
+        <div data-testid="safety-score-card" className="w-full @xl:w-52 @4xl:w-60 shrink-0 @xl:self-start p-4 rounded-2xl bg-[#081226]/90 border border-[#1E3052] shadow-2xl backdrop-blur-md">
           <div className="flex items-center gap-2 text-xs font-bold text-white mb-2">
             <div className="w-5 h-5 rounded-md bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
@@ -437,7 +482,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                 <path
                   d="M 12 60 A 48 48 0 0 1 108 60"
                   fill="none"
-                  stroke={safetyScore >= 80 ? 'url(#safetyScoreGrad)' : '#F59E0B'}
+                  stroke={status === 'safe' ? 'url(#safetyScoreGrad)' : statusColor}
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray="150"
@@ -454,36 +499,38 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               </div>
             </div>
 
-            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-1">
-              <span>✓</span>
-              <span>{safetyScore >= 80 ? (language === 'ar' ? 'آمن جداً' : 'Very Safe') : (language === 'ar' ? 'تهديدات مرصودة' : 'Threats Detected')}</span>
+            <span className="text-xs font-bold flex items-center gap-1 mt-1" style={{ color: statusColor }}>
+              <span>{status === 'safe' ? '✓' : '!'}</span>
+              <span>{statusLabel}</span>
             </span>
           </div>
 
-          {/* Small message panel showing current threat status matching Image 1 */}
+          {/* Current threat status */}
           <div className="mt-3 p-2 rounded-xl bg-[#060C1A] border border-[#162540] flex items-center gap-2 text-[11px] text-slate-300">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span className="leading-tight">
-              {highThreatCount === 0
-                ? (language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.')
-                : `${highThreatCount} high-risk scam pattern(s)`}
-            </span>
+            {status === 'safe' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            ) : status === 'caution' ? (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            ) : (
+              <AlertOctagon className="w-4 h-4 text-rose-400 shrink-0" />
+            )}
+            <span className="leading-tight">{statusMessage}</span>
           </div>
+        </div>
         </div>
       </div>
 
-      {/* Assessment Output (if active check performed) */}
-      {activeAssessment && (
-        <div className="scroll-mt-20">
-          <AssessmentCard
-            assessment={activeAssessment}
+      {/* Verdict of the latest or selected scan */}
+      {activeScan && (
+        <div ref={verdictRef} className="scroll-mt-28">
+          <VerdictCard
+            scan={activeScan}
             language={language}
-            onReset={() => {
-              setActiveAssessment(null);
+            onClose={() => {
+              setActiveScan(null);
               setTextInput('');
               setTranscript('');
             }}
-            onNavigateToReports={() => setCurrentTab('reports')}
           />
         </div>
       )}
@@ -491,16 +538,16 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       {/* =========================================================================
           BOTTOM ROW: Recent Activity & A Safer Digital UAE (Matching Image 1)
           ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Left 2 Cols: Recent Activity Card */}
-        <div className="lg:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div className="md:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#14223A]">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white font-mono">
               <Clock className="w-4 h-4 text-[#D4AF37]" />
               <span>{language === 'ar' ? 'النشاط الأخير' : 'Recent Activity'}</span>
             </div>
             <button
-              onClick={() => setCurrentTab('checker')}
+              onClick={() => setCurrentTab('reports')}
               className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold"
             >
               <span>{language === 'ar' ? 'عرض الكل' : 'View All'}</span>
@@ -508,83 +555,54 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
             </button>
           </div>
 
-          {/* 4 Activity Cards Strip (Matching Image 1) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-            {sessionAssessments.length > 0
-              ? sessionAssessments.slice(0, 4).map((item) => (
+          {/* Live strip of the latest real scans */}
+          {scans.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">
+              {language === 'ar' ? 'لا توجد فحوصات بعد — اختبر رسالة في الأعلى' : 'No scans yet — test a message above'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
+              {scans.slice(0, 4).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveScan(item)}
+                  className="p-3 rounded-xl bg-[#060C1A] hover:bg-[#0D182E] border border-[#14233C] hover:border-[#1E3356] transition-all flex items-center gap-3 text-left rtl:text-right"
+                >
                   <div
-                    key={item.id}
-                    onClick={() => setActiveAssessment(item)}
-                    className="p-3 rounded-xl bg-[#060C1A] hover:bg-[#0D182E] border border-[#14233C] hover:border-[#1E3356] transition-all cursor-pointer flex items-center gap-3"
+                    className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                      item.riskLevel === 'High'
+                        ? 'bg-rose-950/80 text-rose-400 border border-rose-800'
+                        : item.riskLevel === 'Medium'
+                        ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
+                        : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
+                    }`}
                   >
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                        item.riskLevel === 'high'
-                          ? 'bg-rose-950/80 text-rose-400 border border-rose-800'
-                          : item.riskLevel === 'medium'
-                          ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
-                          : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
-                      }`}
-                    >
-                      {item.riskLevel === 'high' ? (
-                        <AlertOctagon className="w-4 h-4" />
-                      ) : item.riskLevel === 'medium' ? (
-                        <AlertTriangle className="w-4 h-4" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs font-bold text-white block truncate">
-                        {item.categoryLabel}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {new Date(item.timestamp).toLocaleTimeString([], {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </span>
-                    </div>
+                    {item.riskLevel === 'High' ? (
+                      <AlertOctagon className="w-4 h-4" />
+                    ) : item.riskLevel === 'Medium' ? (
+                      <AlertTriangle className="w-4 h-4" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" />
+                    )}
                   </div>
-                ))
-              : defaultRecentActivity.map((item) => (
-                  <div
-                    key={item.id}
-                    onClick={() => {
-                      if (item.category === 'call') setCurrentTab('call_scam');
-                      else if (item.category === 'link') setCurrentTab('link_checker');
-                      else setCurrentTab('sms_message');
-                    }}
-                    className="p-3 rounded-xl bg-[#060C1A] hover:bg-[#0D182E] border border-[#14233C] hover:border-[#1E3356] transition-all cursor-pointer flex items-center gap-3"
-                  >
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                        item.riskLevel === 'high'
-                          ? 'bg-rose-950/80 text-rose-400 border border-rose-800'
-                          : item.riskLevel === 'medium'
-                          ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
-                          : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
-                      }`}
-                    >
-                      {item.riskLevel === 'high' ? (
-                        <AlertOctagon className="w-4 h-4" />
-                      ) : item.riskLevel === 'medium' ? (
-                        <AlertTriangle className="w-4 h-4" />
-                      ) : (
-                        <CheckCircle2 className="w-4 h-4" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <span className="text-xs font-bold text-white block truncate">
-                        {item.categoryLabel}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {item.timeLabel}
-                      </span>
-                    </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs font-bold text-white block truncate">
+                      {item.riskLevel === 'High'
+                        ? language === 'ar' ? 'رسالة عالية الخطورة' : 'High Risk Message'
+                        : item.riskLevel === 'Medium'
+                        ? language === 'ar' ? 'رسالة مشبوهة' : 'Suspicious Message'
+                        : language === 'ar' ? 'رسالة آمنة' : 'Safe Message'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 block truncate">{item.userMessage}</span>
+                    <span className="text-[10px] text-slate-400 font-mono">
+                      {language === 'ar' ? 'خطورة' : 'Risk'} {item.riskScore} · {relativeTime(item.timestamp, now, language)}
+                    </span>
                   </div>
-                ))}
-          </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Right 1 Col: A Safer Digital UAE Banner (Matching Image 1) */}

@@ -72,7 +72,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const sidebarContent = (
-    <div className="flex flex-col justify-between h-full space-y-4">
+    <div className="flex flex-col space-y-4">
       {/* Top Section */}
       <div className="space-y-4">
         {/* Card 1: System Status Widget (Matching Image 1) */}
@@ -198,13 +198,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileOpen && (
         <div
           onClick={() => setIsMobileOpen(false)}
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 lg:hidden"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 md:hidden"
         />
       )}
 
       {/* Mobile Slide-Out Drawer */}
       <div
-        className={`fixed inset-y-0 z-50 w-72 bg-[#060B17] border-r border-[#15223A] rtl:border-r-0 rtl:border-l p-4 flex flex-col transition-transform duration-200 ease-in-out lg:hidden ${
+        className={`fixed inset-y-0 z-50 w-72 bg-[#060B17] border-r border-[#15223A] rtl:border-r-0 rtl:border-l p-4 flex flex-col transition-transform duration-200 ease-in-out md:hidden ${
           isMobileOpen
             ? 'translate-x-0'
             : language === 'ar'
@@ -227,7 +227,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Desktop In-Flow Sidebar (Strictly below Header without fixed overlay conflicts) */}
-      <aside className="w-72 shrink-0 hidden lg:block">
+      <aside className="w-56 lg:w-64 xl:w-72 shrink-0 hidden md:block">
         {sidebarContent}
       </aside>
     </>

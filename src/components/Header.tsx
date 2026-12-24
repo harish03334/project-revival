@@ -66,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
         <UaeGeometricPattern className="w-full h-full" opacity={0.35} />
       </div>
 
-      <div className="max-w-[1740px] mx-auto flex items-center justify-between gap-6 relative z-10">
+      <div className="max-w-[1740px] mx-auto flex flex-wrap min-[1400px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 relative z-10">
         {/* Left: Gold Falcon Shield Logo & Branding (Matching Image 1) */}
         <div className="flex items-center gap-3 shrink-0">
           <button
@@ -91,14 +91,14 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Exactly 5 Navigation Tabs in Exact Order (Active has Gold Underline) */}
-        <nav className="hidden lg:flex items-center gap-2 xl:gap-3">
+        <nav className="hidden md:flex order-last min-[1400px]:order-none w-full min-[1400px]:w-auto justify-center items-center gap-1 lg:gap-2">
           {topTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setCurrentTab(tab.id)}
-                className={`relative px-3.5 py-2 text-xs lg:text-sm font-semibold transition-all flex items-center gap-2 group whitespace-nowrap ${
+                className={`relative px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm font-semibold transition-all flex items-center gap-2 group whitespace-nowrap ${
                   isActive
                     ? 'text-white'
                     : 'text-slate-300 hover:text-white'
@@ -123,7 +123,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Mobile menu trigger */}
           <button
             onClick={onOpenMobileMenu}
-            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-[#0E172A] border border-[#1E2D48]"
+            className="md:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-[#0E172A] border border-[#1E2D48]"
             aria-label="Open Navigation"
           >
             <Shield className="w-5 h-5 text-[#D4AF37]" />

@@ -32,4 +32,4 @@ use the editor.
 ## Imported app (Kural Kavasam UAE)
 - The whole app is one screen: `src/routes/index.tsx` renders `src/components/KuralApp.tsx`, which switches tabs in state. Why: migrated as-is from a Google AI Studio single-page app.
 - Imported components keep their hard-coded Tailwind colors rather than semantic tokens. Why: preserves the original look exactly.
-- Scam analysis runs only in the browser (`src/engine/scamRules.ts`); results live in sessionStorage, never on a server. Why: the app's privacy promise.
+- Safety Assistant scans go by direct browser `fetch` to the user's n8n webhook (`src/services/scanService.ts`), with `src/engine/scamRules.ts` as the offline fallback; every scan is kept in localStorage and feeds the dashboard and Incident Reports. Why: the user asked for a live RAG verdict with no mock data and no n8n connector.

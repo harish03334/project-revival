@@ -18,7 +18,7 @@ import { FamilySafety } from './FamilySafety';
 import { SafetyTips } from './SafetyTips';
 import { SettingsAndArchitecture } from './SettingsAndArchitecture';
 import { SocOperationsDashboard } from './SocOperationsDashboard';
-import { translations } from '@/localization/translations';
+import { ScanRecord, SCANS_STORAGE_KEY, localToScan } from '@/services/scanService';
 
 const SESSION_STORAGE_KEY = 'kural_kavasam_uae_session';
 
@@ -38,6 +38,29 @@ export default function App() {
     }
   }, []);
 
+  // Every real scan, kept in this browser so the dashboard reflects real activity
+  const [scans, setScans] = useState<ScanRecord[]>([]);
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(SCANS_STORAGE_KEY);
+      if (stored) setScans(JSON.parse(stored) as ScanRecord[]);
+    } catch {
+      // Ignore unreadable saved scans
+    }
+  }, []);
+
+  const addScan = (scan: ScanRecord) => {
+    setScans((prev) => {
+      const updated = [scan, ...prev.filter((item) => item.id !== scan.id)].slice(0, 200);
+      try {
+        localStorage.setItem(SCANS_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore quota
+      }
+      return updated;
+    });
+  };
+
   // Sync document language and text direction (RTL for Arabic, LTR for English)
   useEffect(() => {
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
@@ -46,6 +69,7 @@ export default function App() {
 
   // Persist assessments in session storage only
   const handleAssessmentCompleted = (newAssessment: AssessmentResult) => {
+    addScan(localToScan(newAssessment, language));
     setSessionAssessments((prev) => {
       const updated = [newAssessment, ...prev.filter((item) => item.id !== newAssessment.id)];
       try {
@@ -60,13 +84,13 @@ export default function App() {
   const handleClearSession = () => {
     try {
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(SCANS_STORAGE_KEY);
     } catch {
       // Ignore
     }
     setSessionAssessments([]);
+    setScans([]);
   };
-
-  const t = translations[language];
 
   return (
     <div className="min-h-screen bg-[#060B17] text-slate-100 flex flex-col font-sans">
@@ -86,7 +110,7 @@ export default function App() {
           currentTab={currentTab}
           setCurrentTab={setCurrentTab}
           language={language}
-          sessionCount={sessionAssessments.length}
+          sessionCount={scans.length}
           isMobileOpen={isMobileMenuOpen}
           setIsMobileOpen={setIsMobileMenuOpen}
         />
@@ -96,8 +120,8 @@ export default function App() {
             {currentTab === 'assistant' && (
               <MainDashboard
                 language={language}
-                onAssessmentCompleted={handleAssessmentCompleted}
-                sessionAssessments={sessionAssessments}
+                scans={scans}
+                onScanCompleted={addScan}
                 setCurrentTab={setCurrentTab}
               />
             )}
@@ -138,8 +162,8 @@ export default function App() {
             {currentTab === 'reports' && (
               <IncidentReports
                 language={language}
-                sessionAssessments={sessionAssessments}
-                onGenerateSampleReport={handleAssessmentCompleted}
+                scans={scans}
+                onStartScan={() => setCurrentTab('assistant')}
               />
             )}
 
@@ -154,7 +178,7 @@ export default function App() {
             {(currentTab === 'privacy' || currentTab === 'settings') && (
               <SettingsAndArchitecture
                 language={language}
-                sessionCount={sessionAssessments.length}
+                sessionCount={scans.length}
                 onClearSession={handleClearSession}
               />
             )}

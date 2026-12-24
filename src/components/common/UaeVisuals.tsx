@@ -110,15 +110,15 @@ export const DubaiSkylineIllustration: React.FC<{ className?: string }> = ({
       </linearGradient>
     </defs>
     {/* Base Horizon line */}
-    <line x1="0" y1="76" x2="320" y2="76" stroke="url(#skylineGold)" strokeWidth="1.2" opacity="0.6" />
+    <line x1="0" y1="76" x2="320" y2="76" stroke="#D4AF37" strokeWidth="1.2" opacity="0.6" />
 
     {/* Low towers on left */}
-    <rect x="10" y="55" width="14" height="21" stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021" />
-    <line x1="14" y1="58" x2="14" y2="72" stroke="url(#skylineGold)" strokeWidth="0.8" opacity="0.6" />
-    <line x1="20" y1="58" x2="20" y2="72" stroke="url(#skylineGold)" strokeWidth="0.8" opacity="0.6" />
+    <rect x="10" y="55" width="14" height="21" stroke="#D4AF37" strokeWidth="1" fill="#0A1021" />
+    <line x1="14" y1="58" x2="14" y2="72" stroke="#D4AF37" strokeWidth="0.8" opacity="0.6" />
+    <line x1="20" y1="58" x2="20" y2="72" stroke="#D4AF37" strokeWidth="0.8" opacity="0.6" />
 
     {/* Burj Khalifa (Spire & stepped tiers) */}
-    <g stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021">
+    <g stroke="#D4AF37" strokeWidth="1" fill="#0A1021">
       {/* Spire */}
       <line x1="50" y1="4" x2="50" y2="20" strokeWidth="1.4" />
       {/* Tier 1 */}
@@ -134,24 +134,24 @@ export const DubaiSkylineIllustration: React.FC<{ className?: string }> = ({
     </g>
 
     {/* Museum of the Future Torus Ring */}
-    <g stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021">
+    <g stroke="#D4AF37" strokeWidth="1" fill="#0A1021">
       <ellipse cx="98" cy="62" rx="20" ry="14" />
       <ellipse cx="98" cy="62" rx="10" ry="7" fill="#070C18" />
       <path d="M86 60 Q98 56 110 60" strokeWidth="0.6" opacity="0.7" />
     </g>
 
     {/* Modern Financial towers */}
-    <path d="M130 40 L142 34 L154 40 L154 76 L130 76 Z" stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021" />
-    <line x1="142" y1="36" x2="142" y2="76" stroke="url(#skylineGold)" strokeWidth="0.7" opacity="0.5" />
+    <path d="M130 40 L142 34 L154 40 L154 76 L130 76 Z" stroke="#D4AF37" strokeWidth="1" fill="#0A1021" />
+    <line x1="142" y1="36" x2="142" y2="76" stroke="#D4AF37" strokeWidth="0.7" opacity="0.5" />
 
     {/* Dubai Frame */}
-    <g stroke="url(#skylineGold)" strokeWidth="1.2" fill="#0A1021">
+    <g stroke="#D4AF37" strokeWidth="1.2" fill="#0A1021">
       <rect x="175" y="30" width="32" height="46" rx="2" />
       <rect x="181" y="36" width="20" height="34" rx="1" fill="#070C18" />
     </g>
 
     {/* Burj Al Arab Sail Silhouette */}
-    <g stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021">
+    <g stroke="#D4AF37" strokeWidth="1" fill="#0A1021">
       <path d="M228 76 L228 32 C236 34 246 44 248 76 Z" />
       <path d="M225 30 L228 76" strokeWidth="1.2" />
       <line x1="228" y1="42" x2="242" y2="42" strokeWidth="0.7" opacity="0.6" />
@@ -162,9 +162,9 @@ export const DubaiSkylineIllustration: React.FC<{ className?: string }> = ({
     </g>
 
     {/* Far Right Skyscrapers */}
-    <rect x="264" y="46" width="18" height="30" stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021" />
-    <rect x="290" y="36" width="22" height="40" stroke="url(#skylineGold)" strokeWidth="1" fill="#0A1021" />
-    <line x1="301" y1="36" x2="301" y2="28" stroke="url(#skylineGold)" strokeWidth="1.2" />
+    <rect x="264" y="46" width="18" height="30" stroke="#D4AF37" strokeWidth="1" fill="#0A1021" />
+    <rect x="290" y="36" width="22" height="40" stroke="#D4AF37" strokeWidth="1" fill="#0A1021" />
+    <line x1="301" y1="36" x2="301" y2="28" stroke="#D4AF37" strokeWidth="1.2" />
   </svg>
 );
 

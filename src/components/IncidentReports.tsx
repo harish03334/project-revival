@@ -1,281 +1,311 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  FileText,
-  Copy,
-  Check,
-  Download,
-  ExternalLink,
-  ShieldAlert,
+  Activity,
+  AlertOctagon,
   AlertTriangle,
-  Building2,
-  PhoneCall,
-  Clock,
-  Sparkles,
-  Info,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  FileCheck,
+  Gauge,
+  ListChecks,
+  Radar,
+  ScanSearch,
+  ShieldAlert,
+  ShieldCheck,
+  Siren,
 } from 'lucide-react';
-import { AssessmentResult, Language } from '../types';
-import { translations } from '../localization/translations';
-import { reportingService } from '../services/reportingService';
-import { assessScam, PRESET_SCENARIOS } from '../engine/scamRules';
+import { Language } from '../types';
+import { ScanRecord, ThreatCategory, relativeTime, threatCategoryOf } from '../services/scanService';
+import { VerdictCard } from './VerdictCard';
 
 interface IncidentReportsProps {
   language: Language;
-  sessionAssessments: AssessmentResult[];
-  onGenerateSampleReport?: (assessment: AssessmentResult) => void;
+  scans: ScanRecord[];
+  onStartScan: () => void;
 }
 
-export const IncidentReports: React.FC<IncidentReportsProps> = ({
-  language,
-  sessionAssessments,
-  onGenerateSampleReport,
-}) => {
-  const t = translations[language];
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+const panel = 'relative rounded-2xl bg-[#081022] border border-[#192A47] p-4 sm:p-5 shadow-xl';
 
-  // Generate templates for all session assessments
-  const reports = sessionAssessments.map((assessment) => ({
-    assessment,
-    template: reportingService.generateLocalReportTemplate(assessment),
-  }));
+const PanelTitle: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
+  <div className="mb-4">
+    <h3 className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-slate-200 font-mono">
+      <span className="text-[#D4AF37]">{icon}</span>
+      <span>{children}</span>
+    </h3>
+    <div className="mt-2 h-px bg-gradient-to-r from-[#D4AF37] via-[#D4AF37]/30 to-transparent rtl:bg-gradient-to-l" />
+  </div>
+);
 
-  const handleCopy = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 2500);
-    } catch {
-      // Fallback
-    }
-  };
+export const IncidentReports: React.FC<IncidentReportsProps> = ({ language, scans, onStartScan }) => {
+  const ar = language === 'ar';
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [scans.length]);
 
-  const handleDownload = (filename: string, content: string) => {
-    const element = document.createElement('a');
-    const file = new Blob([content], { type: 'text/plain' });
-    element.href = URL.createObjectURL(file);
-    element.download = filename;
-    document.body.appendChild(element);
-    element.click();
-    document.body.removeChild(element);
-  };
+  const total = scans.length;
+  const high = scans.filter((s) => s.riskLevel === 'High').length;
+  const medium = scans.filter((s) => s.riskLevel === 'Medium').length;
+  const low = scans.filter((s) => s.riskLevel === 'Low').length;
+  const average = total === 0 ? 0 : Math.round(scans.reduce((sum, s) => sum + s.riskScore, 0) / total);
+  const ragVerified = scans.filter((s) => s.retrievedSources.length > 0).length;
+  const selected = scans.find((s) => s.id === selectedId) ?? null;
 
-  const handleCreateSample = () => {
-    // Generate sample report from preset
-    const sample = assessScam(PRESET_SCENARIOS[0]!.text, language);
-    if (onGenerateSampleReport) {
-      onGenerateSampleReport(sample);
-    }
-  };
+  const categoryCounts: Record<ThreatCategory, number> = { delivery: 0, uaepass: 0, banking: 0, phishing: 0 };
+  const sourceCounts = new Map<string, number>();
+  for (const scan of scans) {
+    const category = threatCategoryOf(scan);
+    if (category) categoryCounts[category] += 1;
+    for (const source of scan.retrievedSources) sourceCounts.set(source, (sourceCounts.get(source) ?? 0) + 1);
+  }
+  const topSources = [...sourceCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxCategory = Math.max(1, ...Object.values(categoryCounts));
+
+  const kpis = [
+    { label: ar ? 'إجمالي الفحوصات' : 'Total Scans', value: total, bar: 'bg-sky-400', share: total ? 100 : 0, icon: <ScanSearch className="w-4 h-4 text-sky-300" /> },
+    { label: ar ? 'تهديدات عالية تم صدها' : 'High-Risk Threats Blocked', value: high, bar: 'bg-rose-500', share: total ? (high / total) * 100 : 0, icon: <ShieldAlert className="w-4 h-4 text-rose-300" /> },
+    { label: ar ? 'رسائل آمنة موثقة' : 'Safe Messages Verified', value: low, bar: 'bg-emerald-400', share: total ? (low / total) * 100 : 0, icon: <ShieldCheck className="w-4 h-4 text-emerald-300" /> },
+    { label: ar ? 'متوسط درجة الخطورة' : 'Average Risk Score', value: average, bar: 'bg-[#D4AF37]', share: average, icon: <Gauge className="w-4 h-4 text-[#E8C766]" /> },
+  ];
+
+  const categories: Array<{ id: ThreatCategory; label: string }> = [
+    { id: 'delivery', label: ar ? 'بريد الإمارات / التوصيل' : 'Emirates Post / Delivery' },
+    { id: 'uaepass', label: ar ? 'الهوية الرقمية / الجهات الحكومية' : 'UAE Pass / Gov ID' },
+    { id: 'banking', label: ar ? 'البنوك / تحديث بيانات المصرف المركزي' : 'Banking / Central Bank KYC' },
+    { id: 'phishing', label: ar ? 'تصيد عام' : 'General Phishing' },
+  ];
+
+  const stages = [
+    { label: ar ? 'تم الفحص' : 'Scanned', value: total, color: 'text-sky-300 border-sky-500/60 bg-sky-950/40', icon: <ScanSearch className="w-3.5 h-3.5" /> },
+    { label: ar ? 'تحقق معرفي' : 'RAG Verified', value: ragVerified, color: 'text-[#F0D98A] border-[#D4AF37]/60 bg-[#D4AF37]/10', icon: <BookOpen className="w-3.5 h-3.5" /> },
+    { label: ar ? 'صدر تحذير' : 'Warning Issued', value: high + medium, color: 'text-amber-300 border-amber-500/60 bg-amber-950/40', icon: <Siren className="w-3.5 h-3.5" /> },
+    { label: ar ? 'بلاغ جاهز' : 'eCrime Report Ready', value: high, color: 'text-emerald-300 border-emerald-500/60 bg-emerald-950/40', icon: <FileCheck className="w-3.5 h-3.5" /> },
+  ];
+
+  const levels = [
+    { label: ar ? 'عالية' : 'High', value: high, bar: 'bg-rose-500' },
+    { label: ar ? 'متوسطة' : 'Medium', value: medium, bar: 'bg-amber-400' },
+    { label: ar ? 'منخفضة' : 'Low', value: low, bar: 'bg-emerald-400' },
+  ];
+
+  const gaugeColor = average >= 70 ? '#F43F5E' : average >= 40 ? '#F59E0B' : '#34D399';
 
   return (
-    <div className="space-y-8 max-w-5xl mx-auto">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-1">
-          <FileText className="w-6 h-6 text-emerald-400" />
-          <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-            {t.reports.title}
-          </h2>
-        </div>
-        <p className="text-xs sm:text-sm text-slate-400">
-          {t.reports.subtitle}
-        </p>
-      </div>
-
-      {/* Phase 1 Privacy & Reporting Notice */}
-      <div className="p-4 rounded-xl bg-[#091122] border border-[#1C2C48] text-xs text-slate-300 flex items-start gap-3 shadow-md">
-        <Info className="w-4 h-4 text-sky-400 shrink-0 mt-0.5" />
+    <div className="space-y-5 @container">
+      {/* Command-center title bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#070D1B] border border-[#1C2C48] px-5 py-4">
         <div>
-          <span className="font-bold text-white block mb-0.5 font-mono">
-            {t.reports.phaseNoticeTitle}
-          </span>
-          <p className="text-slate-400 leading-relaxed">
-            {t.reports.phaseNoticeDesc}
+          <h2 className="text-lg sm:text-xl font-black text-white tracking-tight">
+            {ar ? 'مركز تقارير الحوادث' : 'Incident Reports'}{' '}
+            <span className="text-[#D4AF37]">{ar ? 'المباشر' : 'Command Centre'}</span>
+          </h2>
+          <p className="text-[11px] text-slate-400 mt-0.5">
+            {ar ? 'كل الأرقام هنا من فحوصات حقيقية أجريت في هذا التطبيق.' : 'Every figure here comes from real scans made in this app.'}
           </p>
         </div>
+        <span className="flex items-center gap-2 text-[11px] font-mono text-emerald-300 px-3 py-1.5 rounded-full border border-emerald-700/50 bg-emerald-950/30">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span>{ar ? `مباشر · ${total} فحص` : `LIVE · ${total} scan${total === 1 ? '' : 's'}`}</span>
+        </span>
       </div>
 
-      {/* Submission Guidelines Strip */}
-      <div className="p-5 rounded-xl bg-gradient-to-r from-[#0C1528] to-[#0A1021] border border-[#1E2E4E] space-y-3">
-        <h3 className="text-xs sm:text-sm font-bold text-white font-mono uppercase tracking-wider flex items-center gap-2">
-          <Building2 className="w-4 h-4 text-[#D4AF37]" />
-          <span>{t.reports.howToFile}</span>
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-300">
-          <div className="p-3 rounded-xl bg-[#070D1B] border border-[#16233B]">
-            <span className="font-bold text-emerald-400 block mb-1">
-              1. Dubai Police (eCrime)
-            </span>
-            <p className="text-slate-400 leading-relaxed mb-2">
-              {t.reports.stepDubai}
-            </p>
-            <a
-              href="https://www.ecrime.ae"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 font-mono text-[11px]"
-            >
-              <span>Visit ecrime.ae</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#070D1B] border border-[#16233B]">
-            <span className="font-bold text-emerald-400 block mb-1">
-              2. Abu Dhabi Police (Aman)
-            </span>
-            <p className="text-slate-400 leading-relaxed mb-2">
-              {t.reports.stepAD}
-            </p>
-            <span className="text-amber-400 font-mono text-[11px]">
-              Toll Free: 800 2626
-            </span>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#070D1B] border border-[#16233B]">
-            <span className="font-bold text-emerald-400 block mb-1">
-              3. Banking & CBUAE
-            </span>
-            <p className="text-slate-400 leading-relaxed mb-2">
-              {t.reports.stepBank}
-            </p>
-            <span className="text-amber-400 font-mono text-[11px]">
-              CBUAE: 800-22823
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Reports List */}
-      <div>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-200 font-mono">
-            {language === 'ar' ? 'مسودات البلاغات المرصودة' : 'Prepared Incident Drafts'}
-          </h3>
-          <span className="text-xs text-slate-400 font-mono tabular-nums">
-            {reports.length} {language === 'ar' ? 'بلاغات في الجلسة' : 'drafts in session'}
-          </span>
-        </div>
-
-        {reports.length === 0 ? (
-          <div className="rounded-2xl bg-[#091122] border border-[#19273E] p-8 text-center space-y-3">
-            <div className="w-12 h-12 rounded-xl bg-[#111C33] border border-[#213559] flex items-center justify-center mx-auto text-slate-400">
-              <FileText className="w-6 h-6 text-slate-400" />
-            </div>
-            <h4 className="text-sm font-bold text-white">
-              {t.reports.noReportsYet}
-            </h4>
-            <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-              {t.reports.noReportsDesc}
-            </p>
-            <button
-              onClick={handleCreateSample}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-emerald-300 bg-emerald-950/40 hover:bg-emerald-900/40 border border-emerald-800/60 rounded-xl transition-colors font-mono"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{t.reports.generateSample}</span>
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {reports.map(({ assessment, template }) => (
-              <div
-                key={assessment.id}
-                className="rounded-2xl bg-[#091122] border border-[#1C2C48] p-5 sm:p-6 shadow-xl space-y-4"
-              >
-                {/* Report Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#16233B]">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold text-white font-mono">
-                        REF: {assessment.id.toUpperCase()}
-                      </span>
-                      <span
-                        className={`text-[9px] uppercase font-mono font-bold px-1.5 py-0.5 rounded ${
-                          assessment.riskLevel === 'high'
-                            ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                            : 'bg-amber-950 text-amber-300 border border-amber-800'
-                        }`}
-                      >
-                        {assessment.riskLevel.toUpperCase()} RISK
-                      </span>
-                    </div>
-                    <p className="text-xs font-semibold text-slate-300">
-                      {assessment.categoryLabel}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() =>
-                        handleCopy(
-                          assessment.id,
-                          template.formattedTextForPolicePortal
-                        )
-                      }
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#111D36] hover:bg-[#182A4C] text-sky-300 rounded-xl border border-[#213459] transition-colors"
-                    >
-                      {copiedId === assessment.id ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>{t.assessment.copied}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" />
-                          <span>{t.reports.copyPoliceDraft}</span>
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() =>
-                        handleDownload(
-                          `UAE-eCrime-Report-${assessment.id}.txt`,
-                          template.formattedTextForPolicePortal
-                        )
-                      }
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#111D36] hover:bg-[#182A4C] text-slate-300 rounded-xl border border-[#213459] transition-colors"
-                      title={t.reports.downloadText}
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+      <div className="grid grid-cols-1 @2xl:grid-cols-2 @5xl:grid-cols-[260px_minmax(0,1fr)_290px] gap-5">
+        {/* LEFT: KPIs + average risk gauge */}
+        <div className="space-y-5 order-1">
+          <div className="grid grid-cols-2 gap-3">
+            {kpis.map((kpi) => (
+              <div key={kpi.label} className="rounded-xl bg-[#0A1326] border border-[#1B2B49] p-3">
+                <div className="flex items-start justify-between">
+                  <span className="text-2xl font-black font-mono text-white leading-none" data-testid="kpi-value">
+                    {kpi.value}
+                  </span>
+                  {kpi.icon}
                 </div>
-
-                {/* Suspect Identifiers Summary */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs p-3.5 rounded-xl bg-[#060B16] border border-[#142036]">
-                  <div>
-                    <span className="text-slate-400 block font-mono text-[10px] uppercase">
-                      Extracted Link / Website:
-                    </span>
-                    <span className="text-slate-200 font-mono break-all font-semibold">
-                      {template.suspectDetails.extractedUrl || 'None detected in body'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block font-mono text-[10px] uppercase">
-                      Extracted Phone / Sender:
-                    </span>
-                    <span className="text-slate-200 font-mono font-semibold">
-                      {template.suspectDetails.extractedPhone || 'Not specified in body'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Formatted Text Box */}
-                <div>
-                  <label className="block text-[11px] font-mono text-slate-400 mb-1.5 uppercase">
-                    Official eCrime Copy Draft:
-                  </label>
-                  <pre className="p-3.5 rounded-xl bg-[#040810] border border-[#14223A] text-[11px] font-mono text-slate-300 overflow-x-auto whitespace-pre-wrap leading-relaxed">
-                    {template.formattedTextForPolicePortal}
-                  </pre>
+                <span className="block mt-1.5 text-[10px] leading-tight text-slate-300 min-h-[24px]">{kpi.label}</span>
+                <div className="mt-2 h-1 rounded-full bg-[#16233B] overflow-hidden">
+                  <div className={`h-full ${kpi.bar} transition-all duration-700`} style={{ width: `${kpi.share}%` }} />
                 </div>
               </div>
             ))}
           </div>
-        )}
+
+          <div className={panel}>
+            <PanelTitle icon={<Gauge className="w-3.5 h-3.5" />}>{ar ? 'متوسط الخطورة' : 'Average Risk Level'}</PanelTitle>
+            <div className="relative w-44 h-24 mx-auto">
+              <svg viewBox="0 0 120 70" className="w-full h-full">
+                <path d="M 12 60 A 48 48 0 0 1 108 60" fill="none" stroke="#16233B" strokeWidth="12" />
+                <path
+                  d="M 12 60 A 48 48 0 0 1 108 60"
+                  fill="none"
+                  stroke={gaugeColor}
+                  strokeWidth="12"
+                  strokeDasharray="150.8"
+                  strokeDashoffset={150.8 - (150.8 * average) / 100}
+                  className="transition-all duration-700 ease-out"
+                />
+              </svg>
+              <div className="absolute bottom-0 inset-x-0 text-center text-2xl font-black font-mono text-white">{average}</div>
+            </div>
+            <div className="flex justify-between text-[10px] font-mono text-slate-500 px-3">
+              <span>0</span>
+              <span>100</span>
+            </div>
+          </div>
+        </div>
+
+        {/* CENTER: lifecycle + scan log */}
+        <div className="space-y-5 order-3 @2xl:col-span-2 @5xl:col-span-1 @5xl:order-2 min-w-0">
+          <div className={panel}>
+            <PanelTitle icon={<Activity className="w-3.5 h-3.5" />}>{ar ? 'مسار دورة الحادثة' : 'Incident Lifecycle Tracker'}</PanelTitle>
+            <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] items-start gap-1 sm:gap-2">
+              {stages.map((stage, index) => (
+                <React.Fragment key={stage.label}>
+                  {index > 0 && <ArrowRight className="w-4 h-4 mt-4 text-[#D4AF37] rtl:rotate-180" />}
+                  <div className="flex flex-col items-center text-center min-w-0">
+                    <div className={`w-12 h-12 rounded-xl border-2 flex flex-col items-center justify-center ${stage.color}`}>
+                      <span className="text-base font-black font-mono leading-none">{stage.value}</span>
+                    </div>
+                    <span className="mt-2 flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-300 leading-tight">
+                      <span className="hidden sm:inline text-slate-500">{stage.icon}</span>
+                      <span>{stage.label}</span>
+                    </span>
+                  </div>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+
+          <div className={panel}>
+            <PanelTitle icon={<ListChecks className="w-3.5 h-3.5" />}>{ar ? 'سجل الفحوصات الحقيقية' : 'Live Scan Log'}</PanelTitle>
+            {total === 0 ? (
+              <div className="py-8 text-center">
+                <p className="text-sm text-slate-300">
+                  {ar ? 'لا توجد فحوصات بعد — اختبر رسالة في المساعد' : 'No scans yet — test a message on the Safety Assistant'}
+                </p>
+                <button
+                  onClick={onStartScan}
+                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-[#98722B] via-[#7B591E] to-[#593E12] text-white ring-1 ring-[#D4AF37]/50 hover:brightness-110"
+                >
+                  <span>{ar ? 'ابدأ فحصاً' : 'Run a scan'}</span>
+                  <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+                </button>
+              </div>
+            ) : (
+              <ul className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                {scans.map((scan) => (
+                  <li key={scan.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(scan.id === selectedId ? null : scan.id)}
+                      className={`w-full grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 p-2.5 rounded-xl border text-left rtl:text-right transition-colors ${
+                        scan.id === selectedId
+                          ? 'bg-[#12203A] border-[#D4AF37]/60'
+                          : 'bg-[#060C1A] border-[#14233C] hover:border-[#1E3356]'
+                      }`}
+                    >
+                      <span
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 border ${
+                          scan.riskLevel === 'High'
+                            ? 'bg-rose-950/80 text-rose-400 border-rose-800'
+                            : scan.riskLevel === 'Medium'
+                            ? 'bg-amber-950/80 text-amber-400 border-amber-800'
+                            : 'bg-emerald-950/80 text-emerald-400 border-emerald-800'
+                        }`}
+                      >
+                        {scan.riskLevel === 'High' ? (
+                          <AlertOctagon className="w-4 h-4" />
+                        ) : scan.riskLevel === 'Medium' ? (
+                          <AlertTriangle className="w-4 h-4" />
+                        ) : (
+                          <CheckCircle2 className="w-4 h-4" />
+                        )}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs text-slate-100 truncate">{scan.userMessage}</span>
+                        <span className="block text-[10px] text-slate-400 font-mono">
+                          {relativeTime(scan.timestamp, now, language)} ·{' '}
+                          {scan.engine === 'live' ? (ar ? 'تحقق مباشر' : 'Live check') : ar ? 'قواعد محلية' : 'Built-in rules'}
+                        </span>
+                      </span>
+                      <span className="text-sm font-black font-mono text-white shrink-0">{scan.riskScore}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT: threat categories, risk split, sources */}
+        <div className="space-y-5 order-2 @5xl:order-3">
+          <div className={panel}>
+            <PanelTitle icon={<Radar className="w-3.5 h-3.5" />}>{ar ? 'فئات التهديد في الإمارات' : 'UAE Threat Categories'}</PanelTitle>
+            <ul className="space-y-3.5">
+              {categories.map((category, index) => (
+                <li key={category.id}>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-2 text-slate-200 min-w-0">
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-[#22365A] text-slate-400 shrink-0">
+                        0{index + 1}
+                      </span>
+                      <span className="truncate">{category.label}</span>
+                    </span>
+                    <span className="font-mono font-bold text-white" data-testid={`category-${category.id}`}>
+                      {categoryCounts[category.id]}
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-[#14223A] overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#98722B] to-[#F5D061] transition-all duration-700"
+                      style={{ width: `${(categoryCounts[category.id] / maxCategory) * 100}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className={panel}>
+            <PanelTitle icon={<ShieldAlert className="w-3.5 h-3.5" />}>{ar ? 'توزيع مستويات الخطورة' : 'Scans by Risk Level'}</PanelTitle>
+            <div className="flex items-end justify-around gap-3 h-28">
+              {levels.map((level) => (
+                <div key={level.label} className="flex flex-col items-center justify-end h-full w-12">
+                  <span className="text-[11px] font-mono text-white mb-1">{level.value}</span>
+                  <div className="w-7 flex-1 rounded-md bg-[#14223A] flex items-end overflow-hidden">
+                    <div
+                      className={`w-full ${level.bar} transition-all duration-700`}
+                      style={{ height: `${total ? (level.value / total) * 100 : 0}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] text-slate-400 mt-1.5">{level.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={panel}>
+            <PanelTitle icon={<BookOpen className="w-3.5 h-3.5" />}>{ar ? 'أكثر المصادر استرجاعاً' : 'Most Retrieved Sources'}</PanelTitle>
+            {topSources.length === 0 ? (
+              <p className="text-xs text-slate-400">{ar ? 'لم تُسترجع مصادر بعد.' : 'No sources retrieved yet.'}</p>
+            ) : (
+              <ul className="space-y-1.5">
+                {topSources.map(([source, count]) => (
+                  <li key={source} className="flex items-center justify-between gap-2 text-[11px] font-mono">
+                    <span className="truncate text-[#F0D98A]">{source}</span>
+                    <span className="text-white font-bold">{count}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
+
+      {selected && <VerdictCard scan={selected} language={language} onClose={() => setSelectedId(null)} />}
     </div>
   );
 };
