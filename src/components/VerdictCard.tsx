@@ -72,7 +72,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
   const [copied, setCopied] = useState(false);
   // Language the warning is spoken in; starts as the language of the scan
   const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>(scan.language);
-  const [voiceMissing, setVoiceMissing] = useState(false);
+  const [voiceFallbackActive, setVoiceFallbackActive] = useState(false);
   const xray = domainXray(scan.userMessage);
 
   // A different scan gets a fresh card
@@ -81,7 +81,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     setCopied(false);
     setIsSpeaking(false);
     setVoiceLanguage(scan.language);
-    setVoiceMissing(false);
+    setVoiceFallbackActive(false);
     if (autoSpeak && shouldVoiceAlert(scan)) {
       speechService.speak(
         voiceAlertText(scan),
@@ -98,13 +98,14 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
   const levelLabel = verdictLabel(scan.riskLevel, language);
 
   const speakIn = (lang: VoiceLanguage) => {
-    setVoiceMissing(!speechService.hasVoiceFor(lang));
+    const playbackLanguage = speechService.resolveVoiceLanguage(lang);
     const started = speechService.speak(
-      voiceAlertText(scan, lang),
-      lang,
+      voiceAlertText(scan, playbackLanguage),
+      playbackLanguage,
       () => setIsSpeaking(true),
       () => setIsSpeaking(false),
     );
+    setVoiceFallbackActive(started && playbackLanguage !== lang);
     if (!started) setIsSpeaking(false);
   };
 
@@ -404,11 +405,12 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
             ))}
           </div>
           <p className="mt-2 text-[11px] text-slate-400 leading-relaxed">
-            {voiceMissing
-              ? ar
-                ? 'لا يوجد صوت لهذه اللغة على هذا الجهاز، وقد لا يُسمع التنبيه. أضف الصوت من إعدادات الجهاز.'
-                : 'This device has no voice installed for that language, so the alert may be silent. Add the voice in your device settings.'
-              : ar
+            {voiceFallbackActive ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Voice Alert Active
+              </span>
+            ) : ar
               ? 'اختر لغة لسماع التحذير والخطوات الآمنة بها.'
               : 'Pick a language to hear the warning and safe steps in it.'}
           </p>

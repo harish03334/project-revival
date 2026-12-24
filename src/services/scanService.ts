@@ -7,6 +7,24 @@ export const SCANS_STORAGE_KEY = 'kural_kavasam_uae_scans';
 export type ScanRiskLevel = 'Low' | 'Medium' | 'High';
 export type ThreatCategory = 'delivery' | 'uaepass' | 'banking' | 'phishing';
 export type SafetyStatus = 'safe' | 'caution' | 'danger';
+export type ScanUserType = 'UAE SME & Trader' | 'Individual / Tourist';
+export type ScanChannel = 'Screenshot / QR Code' | 'Voice Call Transcript' | 'SMS / Message';
+
+export interface ScanRequestMetadata {
+  userType: ScanUserType;
+  channel: ScanChannel;
+}
+
+const DEFAULT_SCAN_METADATA: ScanRequestMetadata = {
+  userType: 'Individual / Tourist',
+  channel: 'SMS / Message',
+};
+
+/** Remove line breaks, normalize whitespace, and cap outbound content at 350 characters. */
+export function sanitizeScanMessage(message: string): string {
+  const normalized = message.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(normalized).slice(0, 350).join('');
+}
 
 export interface ScanVerdict {
   userMessage: string;
@@ -185,7 +203,8 @@ export function localToScan(assessment: AssessmentResult, language: Language): S
 export const SCAN_CACHE_STORAGE_KEY = 'kural_kavasam_uae_scan_cache';
 const SCAN_CACHE_LIMIT = 100;
 
-const cacheKey = (message: string, language: Language) => `${language}|${message.trim().replace(/\s+/g, ' ')}`;
+const cacheKey = (message: string, language: Language, metadata: ScanRequestMetadata) =>
+  `${language}|${metadata.userType}|${metadata.channel}|${sanitizeScanMessage(message)}`;
 
 function readCache(): Record<string, ScanVerdict> {
   try {
@@ -199,16 +218,25 @@ function readCache(): Record<string, ScanVerdict> {
 }
 
 /** A live answer saved earlier for exactly this message in this language, if any. */
-export function readCachedVerdict(message: string, language: Language): ScanVerdict | null {
-  const saved = readCache()[cacheKey(message, language)];
+export function readCachedVerdict(
+  message: string,
+  language: Language,
+  metadata: ScanRequestMetadata = DEFAULT_SCAN_METADATA,
+): ScanVerdict | null {
+  const saved = readCache()[cacheKey(message, language, metadata)];
   return saved && typeof saved.riskScore === 'number' ? saved : null;
 }
 
 /** Keeps a live answer so the same message is not sent to the workflow twice. */
-function saveCachedVerdict(message: string, language: Language, verdict: ScanVerdict) {
+function saveCachedVerdict(
+  message: string,
+  language: Language,
+  metadata: ScanRequestMetadata,
+  verdict: ScanVerdict,
+) {
   try {
     const cache = readCache();
-    const key = cacheKey(message, language);
+    const key = cacheKey(message, language, metadata);
     delete cache[key];
     cache[key] = verdict;
     const keys = Object.keys(cache);
@@ -225,10 +253,15 @@ function saveCachedVerdict(message: string, language: Language, verdict: ScanVer
  * counts as live; the built-in rules step in only when the request fails or the
  * service answers without a verdict.
  */
-export async function runScan(message: string, language: Language): Promise<ScanRecord> {
-  const saved = readCachedVerdict(message, language);
+export async function runScan(
+  message: string,
+  language: Language,
+  metadata: ScanRequestMetadata = DEFAULT_SCAN_METADATA,
+): Promise<ScanRecord> {
+  const cleanMessage = sanitizeScanMessage(message);
+  const saved = readCachedVerdict(cleanMessage, language, metadata);
   if (saved) {
-    return { ...saved, userMessage: message, id: newId(), timestamp: Date.now(), language, engine: 'live' };
+    return { ...saved, userMessage: cleanMessage, id: newId(), timestamp: Date.now(), language, engine: 'live' };
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
@@ -236,13 +269,18 @@ export async function runScan(message: string, language: Language): Promise<Scan
     const response = await fetch(SCAN_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, language }),
+      body: JSON.stringify({
+        message: cleanMessage,
+        language,
+        user_type: metadata.userType,
+        channel: metadata.channel,
+      }),
       signal: controller.signal,
     });
     const body = await response.text();
     let verdict: ScanVerdict;
     try {
-      verdict = parseWebhookResponse(body, message);
+      verdict = parseWebhookResponse(body, cleanMessage);
     } catch (parseError) {
       throw new Error(
         response.ok
@@ -250,9 +288,9 @@ export async function runScan(message: string, language: Language): Promise<Scan
           : `The n8n workflow answered with error ${response.status}: ${body.slice(0, 300) || '(empty)'}`,
       );
     }
-    saveCachedVerdict(message, language, verdict);
+    saveCachedVerdict(cleanMessage, language, metadata, verdict);
     // The card quotes exactly what was scanned, whatever the workflow echoes back
-    return { ...verdict, userMessage: message, id: newId(), timestamp: Date.now(), language, engine: 'live' };
+    return { ...verdict, userMessage: cleanMessage, id: newId(), timestamp: Date.now(), language, engine: 'live' };
   } catch (error) {
     const reason =
       error instanceof DOMException && error.name === 'AbortError'
@@ -261,7 +299,7 @@ export async function runScan(message: string, language: Language): Promise<Scan
         ? error.message
         : String(error);
     console.error(`[Kural Kavasam] POST ${SCAN_WEBHOOK_URL} failed, using built-in rules instead.`, reason, error);
-    return { ...localToScan(assessScam(message, language), language), id: newId(), fallbackReason: reason };
+    return { ...localToScan(assessScam(cleanMessage, language), language), id: newId(), fallbackReason: reason };
   } finally {
     clearTimeout(timer);
   }
@@ -478,23 +516,47 @@ export interface OfficialPortal {
   name: { en: string; ar: string };
 }
 
-/** Verified UAE portals, with the words in a message that point to each one. */
+/** Verified UAE portals, with the entities in a message that point to each one. */
 const OFFICIAL_PORTALS: Array<OfficialPortal & { pattern: RegExp }> = [
+  { domain: 'salik.ae', name: { en: 'Salik', ar: 'سالك' }, pattern: /\bsalik\b|\btoll\b/i },
+  {
+    domain: 'rta.ae',
+    name: { en: 'Roads and Transport Authority', ar: 'هيئة الطرق والمواصلات' },
+    pattern: /\brta\b|roads?\s+and\s+transport\s+authority|\bparking\b/i,
+  },
+  {
+    domain: 'ecrime.ae',
+    name: { en: 'Dubai Police eCrime', ar: 'الجرائم الإلكترونية - شرطة دبي' },
+    pattern: /\bcid\b|e[\s-]*crime|cybercrime/i,
+  },
+  {
+    domain: 'dubaipolice.gov.ae',
+    name: { en: 'Dubai Police', ar: 'شرطة دبي' },
+    pattern: /dubai\s+police|\bpolice\b/i,
+  },
   {
     domain: 'emiratespost.ae',
     name: { en: 'Emirates Post', ar: 'بريد الإمارات' },
     pattern: /emirates[\s-]*post|parcel|courier|customs|delivery|shipment/i,
   },
   { domain: 'uaepass.ae', name: { en: 'UAE PASS', ar: 'الهوية الرقمية' }, pattern: /uae[\s-]*pass|digital id|biometric/i },
-  { domain: 'salik.ae', name: { en: 'Salik', ar: 'سالك' }, pattern: /salik|toll/i },
-  { domain: 'ecrime.ae', name: { en: 'Dubai Police eCrime', ar: 'الجرائم الإلكترونية - شرطة دبي' }, pattern: /police|ecrime/i },
+  {
+    domain: 'invest.dubai.ae',
+    name: { en: 'Invest in Dubai', ar: 'استثمر في دبي' },
+    pattern: /\bded\b|trade\s+licen[cs]e/i,
+  },
+  {
+    domain: 'tax.gov.ae',
+    name: { en: 'Federal Tax Authority', ar: 'الهيئة الاتحادية للضرائب' },
+    pattern: /\bfta\b|\bvat\b|value[\s-]*added tax/i,
+  },
   {
     domain: 'centralbank.ae',
     name: { en: 'Central Bank of the UAE', ar: 'مصرف الإمارات المركزي' },
-    pattern: /bank|kyc|iban/i,
+    pattern: /central[\s-]*bank|\bcbuae\b|\bbank\b.{0,40}\bkyc\b|\bkyc\b.{0,40}\bbank\b/i,
   },
 ];
-const REPORTING_PORTAL = OFFICIAL_PORTALS[3]!;
+const REPORTING_PORTAL = OFFICIAL_PORTALS.find((portal) => portal.domain === 'ecrime.ae')!;
 
 export interface DomainXray {
   /** Every web address found in the message; official is true only for .ae and .gov.ae addresses */

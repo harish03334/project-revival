@@ -62,7 +62,11 @@ describe('homepage scan protection', () => {
     expect(runScan).toHaveBeenCalledTimes(1);
     const input = screen.getByRole('textbox') as HTMLInputElement;
     expect(input.value.length).toBeGreaterThan(0);
-    expect(runScan).toHaveBeenCalledWith(input.value, 'en');
+    const channel = label.startsWith('Simulate Phone Call') ? 'Voice Call Transcript' : 'SMS / Message';
+    expect(runScan).toHaveBeenCalledWith(input.value, 'en', {
+      userType: 'Individual / Tourist',
+      channel,
+    });
   });
 
   it('offers the three business quick tests in UAE SME & Business Shield mode', async () => {
@@ -74,7 +78,10 @@ describe('homepage scan protection', () => {
     for (const label of businessLabels) {
       await act(async () => fireEvent.click(screen.getByRole('button', { name: label })));
       const input = screen.getByRole('textbox') as HTMLInputElement;
-      expect(runScan).toHaveBeenLastCalledWith(input.value, 'en');
+      expect(runScan).toHaveBeenLastCalledWith(input.value, 'en', {
+        userType: 'UAE SME & Trader',
+        channel: 'SMS / Message',
+      });
     }
     expect(runScan).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Individual / Tourist Shield' }));
@@ -88,7 +95,10 @@ describe('homepage scan protection', () => {
     const file = new File(['x'], 'qr.png', { type: 'image/png' });
     await act(async () => fireEvent.change(screen.getByLabelText('Upload screenshot or QR image'), { target: { files: [file] } }));
     expect(readImageForScan).toHaveBeenCalledWith(file, 'en');
-    expect(runScan).toHaveBeenCalledWith('Payment QR code in a screenshot links to: https://fake.example', 'en');
+    expect(runScan).toHaveBeenCalledWith('Payment QR code in a screenshot links to: https://fake.example', 'en', {
+      userType: 'Individual / Tourist',
+      channel: 'Screenshot / QR Code',
+    });
   });
 
   it('does not scan an image with no QR code or readable text', async () => {

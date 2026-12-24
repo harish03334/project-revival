@@ -31,6 +31,7 @@ import {
   riskLevelLabel,
   relativeTime,
   runScan,
+  type ScanChannel,
 } from '../services/scanService';
 import {
   UaeGeometricPattern,
@@ -204,7 +205,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     setRecognitionStatus('stopped');
   };
 
-  const handleAnalyze = async (overrideText?: string) => {
+  const handleAnalyze = async (overrideText?: string, channel: ScanChannel = 'SMS / Message') => {
     const textToScan = (overrideText || textInput || transcript).trim();
     if (!textToScan || scanInFlight.current || imageInFlight.current) return;
     scanInFlight.current = true;
@@ -216,7 +217,10 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
 
     setIsAnalyzing(true);
     try {
-      const scan = await runScan(textToScan, language);
+      const scan = await runScan(textToScan, language, {
+        userType: shieldMode === 'business' ? 'UAE SME & Trader' : 'Individual / Tourist',
+        channel,
+      });
       setNow(Date.now());
       setFreshScanId(scan.id);
       setActiveScan(scan);
@@ -248,7 +252,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       setTranscript('');
       setTextInput(found.message);
       imageInFlight.current = false;
-      await handleAnalyze(found.message);
+      await handleAnalyze(found.message, 'Screenshot / QR Code');
     } catch (error) {
       console.error('[Kural Kavasam] The image could not be read.', error);
       setImageError(language === 'ar' ? 'تعذرت قراءة هذه الصورة.' : 'This image could not be read.');
@@ -609,7 +613,10 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                 onClick={() => {
                   setTranscript('');
                   setTextInput(demo.text);
-                  void handleAnalyze(demo.text);
+                  const channel = demo.label.startsWith('Simulate Phone Call')
+                    ? 'Voice Call Transcript'
+                    : 'SMS / Message';
+                  void handleAnalyze(demo.text, channel);
                 }}
                 disabled={busy}
                 title={demo.text}

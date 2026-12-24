@@ -9,6 +9,7 @@ import {
   threatCategoryOf,
   runScan,
   domainXray,
+  sanitizeScanMessage,
   type ScanRecord,
 } from '@/services/scanService';
 
@@ -162,6 +163,37 @@ describe('saved live answers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it('does not reuse a cached answer across different user types or scan channels', async () => {
+    const fetchMock = vi.fn(() => reply(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    await runScan('Same message', 'en', { userType: 'Individual / Tourist', channel: 'SMS / Message' });
+    await runScan('Same message', 'en', { userType: 'UAE SME & Trader', channel: 'SMS / Message' });
+    await runScan('Same message', 'en', { userType: 'Individual / Tourist', channel: 'Screenshot / QR Code' });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('sends only sanitized message text and the selected metadata', async () => {
+    const fetchMock = vi.fn(() => reply(answer));
+    vi.stubGlobal('fetch', fetchMock);
+    const message = `  First line\r\nSecond line ${'x'.repeat(400)}`;
+    await runScan(message, 'ar', { userType: 'UAE SME & Trader', channel: 'Voice Call Transcript' });
+    const request = fetchMock.mock.calls[0]?.[1];
+    expect(request?.headers).toEqual({ 'Content-Type': 'application/json' });
+    const body = JSON.parse(String(request?.body)) as Record<string, unknown>;
+    expect(body).toEqual({
+      message: sanitizeScanMessage(message),
+      language: 'ar',
+      user_type: 'UAE SME & Trader',
+      channel: 'Voice Call Transcript',
+    });
+    expect((body['message'] as string).length).toBe(350);
+    expect(body['message']).not.toMatch(/[\r\n]/);
+  });
+
+  it('caps Unicode messages at 350 characters', () => {
+    expect(sanitizeScanMessage(`${'🔐'.repeat(400)}\nnext`)).toBe('🔐'.repeat(350));
+  });
+
   it('never saves a built-in rules answer', async () => {
     const fetchMock = vi.fn(() => reply({ message: 'Error in workflow' }, false));
     vi.stubGlobal('fetch', fetchMock);
@@ -192,8 +224,14 @@ describe('domain and authority x-ray', () => {
     const portal = (text: string) => domainXray(text).portal.domain;
     expect(portal('UAE PASS: verify at uaepass-kyc-update.net')).toBe('uaepass.ae');
     expect(portal('Salik: recharge your toll account at salik-pay.com')).toBe('salik.ae');
+    expect(portal('RTA parking penalty: pay now')).toBe('rta.ae');
     expect(portal('UAE Central Bank: your bank account is frozen')).toBe('centralbank.ae');
-    expect(portal('Dubai Police: unpaid fine')).toBe('ecrime.ae');
+    expect(portal('Bank KYC update required')).toBe('centralbank.ae');
+    expect(portal('Dubai Police: unpaid fine')).toBe('dubaipolice.gov.ae');
+    expect(portal('CID officer requires an immediate report')).toBe('ecrime.ae');
+    expect(portal('Emirates Post courier delivery fee')).toBe('emiratespost.ae');
+    expect(portal('DED trade license renewal')).toBe('invest.dubai.ae');
+    expect(portal('FTA VAT penalty notice')).toBe('tax.gov.ae');
     expect(domainXray('You won a prize')).toMatchObject({ portal: { domain: 'ecrime.ae' }, portalMatched: false, links: [] });
   });
 });

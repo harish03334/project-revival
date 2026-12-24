@@ -44,6 +44,28 @@ declare global {
 /** Languages the voice alert can be spoken in */
 export type SpeechLanguage = 'en' | 'ar' | 'hi' | 'ur' | 'tl';
 
+const languagePrefixes: Record<SpeechLanguage, string[]> = {
+  en: ['en'],
+  ar: ['ar'],
+  hi: ['hi'],
+  ur: ['ur'],
+  tl: ['fil', 'tl'],
+};
+
+/** Use the selected voice when available; otherwise speak expat alerts in English or Arabic. */
+export function resolveVoiceLanguage(
+  lang: SpeechLanguage,
+  voices: Array<Pick<SpeechSynthesisVoice, 'lang'>>,
+): SpeechLanguage {
+  const hasLanguage = (prefixes: string[]) =>
+    voices.some((voice) => prefixes.some((prefix) => voice.lang.toLowerCase().startsWith(prefix)));
+  if (hasLanguage(languagePrefixes[lang])) return lang;
+  if (lang !== 'hi' && lang !== 'ur' && lang !== 'tl') return lang;
+  if (voices.length === 0 || hasLanguage(languagePrefixes.en)) return 'en';
+  if (hasLanguage(languagePrefixes.ar)) return 'ar';
+  return 'en';
+}
+
 const SPEECH_LOCALE: Record<SpeechLanguage, string> = {
   en: 'en-US',
   ar: 'ar-AE',
@@ -88,6 +110,12 @@ class SpeechService {
   public hasVoiceFor(lang: SpeechLanguage): boolean {
     if (!this.isSynthesisSupported()) return false;
     return window.speechSynthesis.getVoices().length === 0 || this.getAvailableVoices(lang).length > 0;
+  }
+
+  /** Resolve unsupported Hindi, Urdu, and Tagalog voices to a readable en-US/ar-AE voice. */
+  public resolveVoiceLanguage(lang: SpeechLanguage): SpeechLanguage {
+    const voices = this.isSynthesisSupported() ? window.speechSynthesis.getVoices() : [];
+    return resolveVoiceLanguage(lang, voices);
   }
 
   /**
