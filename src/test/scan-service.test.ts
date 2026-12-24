@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  currentSafetyScore,
+  currentRiskScore,
+  currentRiskStatus,
   parseWebhookResponse,
-  safetyScoreFromRisk,
-  safetyStatus,
   shouldVoiceAlert,
   unreadAlertCount,
   threatCategoryOf,
@@ -42,19 +41,45 @@ describe('scam-check answer', () => {
   });
 });
 
-describe('safety score', () => {
-  it('is 100 minus the risk score: risk 95 gives 5% and high risk', () => {
-    expect(safetyScoreFromRisk(95)).toBe(5);
-    expect(safetyStatus(5)).toBe('danger');
+describe('flexible answer shapes from n8n', () => {
+  it('reads an output-wrapped object', () => {
+    expect(parseWebhookResponse({ output: answer }, 'x').riskScore).toBe(95);
   });
 
-  it('is 100% and very safe before any scan', () => {
-    expect(currentSafetyScore([])).toBe(100);
-    expect(safetyStatus(100)).toBe('safe');
+  it('reads an array with an output wrapper', () => {
+    expect(parseWebhookResponse([{ output: answer }], 'x').riskLevel).toBe('High');
+  });
+
+  it('reads an output that is JSON text, also inside a code fence', () => {
+    expect(parseWebhookResponse([{ output: JSON.stringify(answer) }], 'x').riskScore).toBe(95);
+    expect(
+      parseWebhookResponse({ output: '```json\n' + JSON.stringify(answer) + '\n```' }, 'x').riskScore,
+    ).toBe(95);
+  });
+
+  it('reads a raw response body', () => {
+    expect(parseWebhookResponse(JSON.stringify([answer]), 'x').riskScore).toBe(95);
+  });
+
+  it('rejects an answer with no verdict, such as a workflow error', () => {
+    expect(() => parseWebhookResponse('{"message":"Error in workflow"}', 'x')).toThrow();
+    expect(() => parseWebhookResponse('', 'x')).toThrow();
+  });
+});
+
+describe('scam risk gauge', () => {
+  it('shows the scam risk directly: risk 95 gives 95 and high risk', () => {
+    expect(currentRiskScore([record(95)])).toBe(95);
+    expect(currentRiskStatus([record(95)])).toBe('danger');
+  });
+
+  it('is 0 before any scan', () => {
+    expect(currentRiskScore([])).toBe(0);
+    expect(currentRiskStatus([])).toBe('safe');
   });
 
   it('follows the latest scan', () => {
-    expect(currentSafetyScore([record(95), record(10)])).toBe(5);
+    expect(currentRiskScore([record(95), record(10)])).toBe(95);
   });
 });
 

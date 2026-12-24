@@ -22,10 +22,11 @@ import { translations } from '../localization/translations';
 import { RecognitionStatus, speechService } from '../services/speechService';
 import {
   ScanRecord,
-  currentSafetyScore,
+  currentRiskScore,
+  currentRiskStatus,
+  riskLevelLabel,
   relativeTime,
   runScan,
-  safetyStatus,
 } from '../services/scanService';
 import {
   UaeGeometricPattern,
@@ -91,22 +92,21 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     setIsSpeechSupported(speechService.isRecognitionSupported());
   }, []);
 
-  // Safety Score follows the latest real scan: 100 minus its risk score
-  const safetyScore = currentSafetyScore(scans);
-  const status = safetyStatus(safetyScore);
+  // The gauge shows the scam risk of the latest real scan
+  const riskScore = currentRiskScore(scans);
+  const status = currentRiskStatus(scans);
+  const latestScan = scans[0];
   const statusColor = status === 'safe' ? '#34D399' : status === 'caution' ? '#F59E0B' : '#F43F5E';
-  const statusLabel =
-    status === 'safe'
-      ? language === 'ar' ? 'آمن جداً' : 'Very Safe'
-      : status === 'caution'
-      ? language === 'ar' ? 'يُنصح بالحذر' : 'Caution Advised'
-      : language === 'ar' ? 'تم رصد خطر عالٍ' : 'High Risk Detected';
-  const statusMessage =
-    scans.length === 0 || status === 'safe'
-      ? language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.'
-      : status === 'caution'
-      ? language === 'ar' ? 'علامات مشبوهة في آخر فحص.' : 'Suspicious signs in your last scan.'
-      : language === 'ar' ? 'آخر فحص: احتيال عالي الخطورة.' : 'Your last scan is a high-risk scam.';
+  const statusLabel = latestScan
+    ? riskLevelLabel(latestScan.riskLevel, language)
+    : language === 'ar' ? 'لا توجد فحوصات بعد' : 'No scans yet';
+  const statusMessage = !latestScan
+    ? language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.'
+    : status === 'safe'
+    ? language === 'ar' ? 'آخر فحص يبدو آمناً.' : 'Your last scan looks safe.'
+    : status === 'caution'
+    ? language === 'ar' ? 'علامات مشبوهة في آخر فحص.' : 'Suspicious signs in your last scan.'
+    : language === 'ar' ? 'آخر فحص: احتيال عالي الخطورة.' : 'Your last scan is a high-risk scam.';
 
   // Keeps "2 mins ago" labels fresh
   const [now, setNow] = useState(() => Date.now());
@@ -463,7 +463,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
             </div>
             <span className="font-sans font-bold text-[13px]">
-              {language === 'ar' ? 'مؤشر أمان الجلسة' : 'Your Safety Score'}
+              {language === 'ar' ? 'درجة خطر الاحتيال' : 'Scam Risk Score'}
             </span>
           </div>
 
@@ -471,13 +471,6 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <div className="flex flex-col items-center my-1">
             <div className="relative w-36 h-20 flex items-center justify-center">
               <svg viewBox="0 0 120 70" className="w-full h-full">
-                <defs>
-                  <linearGradient id="safetyScoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#10B981" />
-                    <stop offset="50%" stopColor="#34D399" />
-                    <stop offset="100%" stopColor="#FBBF24" />
-                  </linearGradient>
-                </defs>
                 {/* Background Track */}
                 <path
                   d="M 12 60 A 48 48 0 0 1 108 60"
@@ -490,11 +483,11 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                 <path
                   d="M 12 60 A 48 48 0 0 1 108 60"
                   fill="none"
-                  stroke={status === 'safe' ? 'url(#safetyScoreGrad)' : statusColor}
+                  stroke={statusColor}
                   strokeWidth="10"
                   strokeLinecap="round"
                   strokeDasharray="150"
-                  strokeDashoffset={150 - (150 * safetyScore) / 100}
+                  strokeDashoffset={150 - (150 * riskScore) / 100}
                   className="transition-all duration-700 ease-out"
                 />
               </svg>
@@ -502,7 +495,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               {/* Centered Score */}
               <div className="absolute bottom-1 inset-x-0 flex flex-col items-center justify-center">
                 <span className="text-2xl font-black font-mono text-white leading-none">
-                  {safetyScore}%
+                  {riskScore}%
                 </span>
               </div>
             </div>

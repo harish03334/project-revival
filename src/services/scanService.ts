@@ -25,6 +25,8 @@ export interface ScanRecord extends ScanVerdict {
   language: Language;
   /** 'live' = answered by the online knowledge service, 'local' = built-in rules */
   engine: 'live' | 'local';
+  /** Why the live service could not answer, when the built-in rules stepped in */
+  fallbackReason?: string;
 }
 
 const clampScore = (value: number) => Math.min(100, Math.max(0, Math.round(value)));
@@ -38,43 +40,71 @@ const asStrings = (value: unknown): string[] => {
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-function unwrap(payload: unknown): Record<string, unknown> {
-  let value = payload;
-  for (let depth = 0; depth < 5; depth++) {
-    if (Array.isArray(value)) {
-      value = value[0];
-      continue;
+const VERDICT_KEYS = ['risk_score', 'riskScore', 'risk_level', 'riskLevel'];
+const WRAPPER_KEYS = ['output', 'json', 'data', 'body', 'result', 'response', 'text', 'content', 'message'];
+
+/** Reads text that holds JSON, also when it sits in a code fence or between other words. */
+function parseJsonText(text: string): unknown {
+  const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const start = trimmed.search(/[{[]/);
+    const end = Math.max(trimmed.lastIndexOf('}'), trimmed.lastIndexOf(']'));
+    if (start === -1 || end <= start) return undefined;
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    } catch {
+      return undefined;
     }
-    if (typeof value === 'string') {
-      try {
-        value = JSON.parse(value);
-      } catch {
-        break;
-      }
-      continue;
-    }
-    if (value && typeof value === 'object') {
-      const obj = value as Record<string, unknown>;
-      if ('risk_score' in obj || 'risk_level' in obj) return obj;
-      const inner = obj['output'] ?? obj['json'] ?? obj['data'];
-      if (inner === undefined) break;
-      value = inner;
-      continue;
-    }
-    break;
   }
-  throw new Error('The scam-check service returned an unexpected answer.');
 }
 
-/** Reads the webhook answer, whether it is a plain object or wrapped in an array. */
+/** Finds the verdict object however deep n8n wrapped it (array, output, json, text...). */
+function findVerdict(value: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 8 || value === null || value === undefined) return null;
+  if (typeof value === 'string') return findVerdict(parseJsonText(value), depth + 1);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findVerdict(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (typeof value !== 'object') return null;
+  const obj = value as Record<string, unknown>;
+  if (VERDICT_KEYS.some((key) => key in obj)) return obj;
+  const keys = [...WRAPPER_KEYS, ...Object.keys(obj).filter((key) => !WRAPPER_KEYS.includes(key))];
+  for (const key of keys) {
+    const found = findVerdict(obj[key], depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+const pick = (obj: Record<string, unknown>, ...keys: string[]): unknown => {
+  for (const key of keys) {
+    if (obj[key] !== undefined && obj[key] !== null) return obj[key];
+  }
+  return undefined;
+};
+
+/** Reads the webhook answer: a plain object, an array, an output wrapper or JSON text. */
 export function parseWebhookResponse(payload: unknown, fallbackMessage: string): ScanVerdict {
-  const obj = unwrap(payload);
-  const rawScore = Number(obj['risk_score']);
-  const rawLevel = asText(obj['risk_level']).trim().toLowerCase();
+  const obj = findVerdict(payload);
+  if (!obj) throw new Error('The scam-check service answered without a risk score or risk level.');
+  const scoreValue = pick(obj, 'risk_score', 'riskScore');
+  const rawScore =
+    typeof scoreValue === 'number'
+      ? scoreValue
+      : typeof scoreValue === 'string' && scoreValue.trim() !== ''
+      ? Number(scoreValue.replace('%', '').trim())
+      : NaN;
+  const rawLevel = asText(pick(obj, 'risk_level', 'riskLevel')).trim().toLowerCase();
 
   let riskLevel: ScanRiskLevel;
-  if (rawLevel === 'high' || rawLevel === 'medium' || rawLevel === 'low') {
-    riskLevel = rawLevel === 'high' ? 'High' : rawLevel === 'medium' ? 'Medium' : 'Low';
+  if (rawLevel.startsWith('high') || rawLevel.startsWith('medium') || rawLevel.startsWith('low')) {
+    riskLevel = rawLevel.startsWith('high') ? 'High' : rawLevel.startsWith('medium') ? 'Medium' : 'Low';
   } else if (Number.isFinite(rawScore)) {
     riskLevel = rawScore >= 70 ? 'High' : rawScore >= 40 ? 'Medium' : 'Low';
   } else {
@@ -90,28 +120,25 @@ export function parseWebhookResponse(payload: unknown, fallbackMessage: string):
     : 10;
 
   return {
-    userMessage: asText(obj['user_message']) || fallbackMessage,
+    userMessage: asText(pick(obj, 'user_message', 'userMessage')) || fallbackMessage,
     riskLevel,
     riskScore,
-    reason: asText(obj['reason']),
-    warningIndicators: asStrings(obj['warning_indicators']),
-    safeActions: asStrings(obj['safe_actions']),
-    retrievedSources: asStrings(obj['retrieved_sources']),
-    uncertaintyNotes: asText(obj['uncertainty_notes']),
+    reason: asText(pick(obj, 'reason', 'explanation')),
+    warningIndicators: asStrings(pick(obj, 'warning_indicators', 'warningIndicators')),
+    safeActions: asStrings(pick(obj, 'safe_actions', 'safeActions')),
+    retrievedSources: asStrings(pick(obj, 'retrieved_sources', 'retrievedSources')),
+    uncertaintyNotes: asText(pick(obj, 'uncertainty_notes', 'uncertaintyNotes')),
   };
 }
 
-/** Safety Score shown on the gauge: 100 minus the scam risk. */
-export const safetyScoreFromRisk = (riskScore: number) => clampScore(100 - riskScore);
+/** Gauge value for the dashboard: the scam risk of the latest scan, 0 before any scan. */
+export const currentRiskScore = (scans: ScanRecord[]) => scans[0]?.riskScore ?? 0;
 
-/** Gauge value for the dashboard: the latest scan decides, 100 before any scan. */
-export const currentSafetyScore = (scans: ScanRecord[]) => {
-  const latest = scans[0];
-  return latest ? safetyScoreFromRisk(latest.riskScore) : 100;
+/** Gauge colour: follows the risk level of the latest scan, safe before any scan. */
+export const currentRiskStatus = (scans: ScanRecord[]): SafetyStatus => {
+  const level = scans[0]?.riskLevel;
+  return level === 'High' ? 'danger' : level === 'Medium' ? 'caution' : 'safe';
 };
-
-export const safetyStatus = (safetyScore: number): SafetyStatus =>
-  safetyScore >= 80 ? 'safe' : safetyScore >= 40 ? 'caution' : 'danger';
 
 const CATEGORY_PATTERNS: Array<[ThreatCategory, RegExp]> = [
   ['delivery', /emirates[\s-]*post|delivery|courier|customs|parcel|shipment|aramex/i],
@@ -155,7 +182,11 @@ export function localToScan(assessment: AssessmentResult, language: Language): S
   };
 }
 
-/** Sends the message to the live scam-check service; falls back to built-in rules if unreachable. */
+/**
+ * Sends the message to the live scam-check service. Any answer that carries a verdict
+ * counts as live; the built-in rules step in only when the request fails or the
+ * service answers without a verdict.
+ */
 export async function runScan(message: string, language: Language): Promise<ScanRecord> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
@@ -166,12 +197,27 @@ export async function runScan(message: string, language: Language): Promise<Scan
       body: JSON.stringify({ message, language }),
       signal: controller.signal,
     });
-    if (!response.ok) throw new Error(`Scam-check service failed [${response.status}]`);
-    const verdict = parseWebhookResponse(await response.json(), message);
+    const body = await response.text();
+    let verdict: ScanVerdict;
+    try {
+      verdict = parseWebhookResponse(body, message);
+    } catch (parseError) {
+      throw new Error(
+        response.ok
+          ? `${parseError instanceof Error ? parseError.message : 'Unreadable answer'} Answer received: ${body.slice(0, 300) || '(empty)'}`
+          : `The n8n workflow answered with error ${response.status}: ${body.slice(0, 300) || '(empty)'}`,
+      );
+    }
     return { ...verdict, id: newId(), timestamp: Date.now(), language, engine: 'live' };
   } catch (error) {
-    console.error('Live scam check failed, using built-in rules instead:', error);
-    return { ...localToScan(assessScam(message, language), language), id: newId() };
+    const reason =
+      error instanceof DOMException && error.name === 'AbortError'
+        ? 'The n8n workflow did not answer within 45 seconds.'
+        : error instanceof Error
+        ? error.message
+        : String(error);
+    console.error(`[Kural Kavasam] POST ${SCAN_WEBHOOK_URL} failed, using built-in rules instead.`, reason, error);
+    return { ...localToScan(assessScam(message, language), language), id: newId(), fallbackReason: reason };
   } finally {
     clearTimeout(timer);
   }

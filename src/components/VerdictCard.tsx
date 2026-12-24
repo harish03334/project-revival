@@ -128,7 +128,17 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
               <span className="text-white font-black text-base">{scan.riskScore}</span>
               <span className="text-slate-500">/100</span>
             </span>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full border border-[#D4AF37]/40 text-[#E8C766] bg-[#D4AF37]/10">
+            <span
+              data-testid="engine-badge"
+              className={`inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                scan.engine === 'live'
+                  ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
+                  : 'border-[#D4AF37]/40 text-[#E8C766] bg-[#D4AF37]/10'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${scan.engine === 'live' ? 'bg-emerald-400' : 'bg-amber-400'}`}
+              />
               {scan.engine === 'live'
                 ? ar
                   ? 'تحقق مباشر من قاعدة المعرفة'
@@ -228,6 +238,21 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
           <p className="flex gap-2 text-[11px] text-slate-400 leading-relaxed">
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-500" />
             <span>{scan.uncertaintyNotes}</span>
+          </p>
+        )}
+
+        {scan.engine === 'local' && scan.fallbackReason && (
+          <p
+            data-testid="fallback-reason"
+            className="flex gap-2 text-[11px] text-amber-300/90 leading-relaxed p-2.5 rounded-xl bg-amber-500/5 border border-amber-500/25"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+            <span>
+              {ar
+                ? 'تعذر الوصول إلى التحقق المباشر، فتم استخدام القواعد المحلية: '
+                : 'The live knowledge check could not answer, so built-in rules were used: '}
+              <span className="font-mono">{scan.fallbackReason}</span>
+            </span>
           </p>
         )}
 
