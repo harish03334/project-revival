@@ -174,8 +174,17 @@
     background-color: #080d1a;
   }
 
-  html[dir="rtl"] {
+  html[lang="ar"] {
     font-family: var(--font-arabic);
+  }
+
+  /* Arabic keeps the left-to-right layout: nothing changes side, but each piece
+     of text is still read in its own direction so punctuation and numbers sit right */
+  html[lang="ar"] body {
+    text-align: left;
+  }
+  html[lang="ar"] body :where(*) {
+    unicode-bidi: plaintext;
   }
 }
 

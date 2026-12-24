@@ -4,6 +4,8 @@ import {
   parseWebhookResponse,
   safetyScoreFromRisk,
   safetyStatus,
+  shouldVoiceAlert,
+  unreadAlertCount,
   threatCategoryOf,
   type ScanRecord,
 } from '@/services/scanService';
@@ -68,5 +70,29 @@ describe('threat category', () => {
       cat('UAE Central Bank: Your bank account is frozen due to EID expiry. Call +971509981234 immediately.'),
     ).toBe('banking');
     expect(cat('You won a prize, click here')).toBe('phishing');
+  });
+});
+
+describe('voice alert and notification bell', () => {
+  const scan = (riskLevel: ScanRecord['riskLevel'], timestamp: number): ScanRecord => ({
+    ...parseWebhookResponse(answer, 'x'),
+    riskLevel,
+    id: `${riskLevel}-${timestamp}`,
+    timestamp,
+    language: 'en',
+    engine: 'live',
+  });
+
+  it('speaks automatically from risk score 40 upwards', () => {
+    expect(shouldVoiceAlert(39)).toBe(false);
+    expect(shouldVoiceAlert(40)).toBe(true);
+    expect(shouldVoiceAlert(95)).toBe(true);
+  });
+
+  it('counts only High and Medium scans made since the timeline was last opened', () => {
+    const scans = [scan('High', 300), scan('Low', 250), scan('Medium', 200), scan('High', 100)];
+    expect(unreadAlertCount(scans, 150)).toBe(2);
+    expect(unreadAlertCount(scans, 0)).toBe(3);
+    expect(unreadAlertCount(scans, 300)).toBe(0);
   });
 });

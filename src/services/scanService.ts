@@ -224,3 +224,39 @@ export function familyAlertUrl(scan: ScanRecord): string {
       : `⚠️ Scam warning from Kural Kavasam UAE\nI received this message and it was rated ${scan.riskLevel} risk (${scan.riskScore}/100):\n"${scan.userMessage}"\nDo not click any link or share OTPs or card details. To report: Dubai Police eCrime 901 or Abu Dhabi Aman 800 2626.`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
+
+/** A scan is read aloud automatically from this scam risk upwards. */
+export const VOICE_ALERT_MIN_RISK = 40;
+export const shouldVoiceAlert = (riskScore: number) => riskScore >= VOICE_ALERT_MIN_RISK;
+
+/** High and Medium risk scans made after the timeline was last opened. */
+export const unreadAlertCount = (scans: ScanRecord[], lastSeenAt: number) =>
+  scans.filter((scan) => scan.riskLevel !== 'Low' && scan.timestamp > lastSeenAt).length;
+
+export const riskLevelLabel = (level: ScanRiskLevel, language: Language) =>
+  language === 'ar'
+    ? { High: 'خطورة عالية', Medium: 'خطورة متوسطة', Low: 'خطورة منخفضة' }[level]
+    : `${level} Risk`;
+
+/** What the voice alert says, in the language the scan was made in. */
+export function voiceAlertText(scan: ScanRecord): string {
+  const opening =
+    scan.language === 'ar'
+      ? `${scan.riskLevel === 'Low' ? 'نتيجة الفحص' : 'تحذير'}. ${riskLevelLabel(scan.riskLevel, 'ar')}. درجة الخطورة ${scan.riskScore} من مئة`
+      : `${scan.riskLevel === 'Low' ? 'Scan result' : 'Warning'}. ${riskLevelLabel(scan.riskLevel, 'en')}. Risk score ${scan.riskScore} out of 100`;
+  return [opening, scan.reason, ...scan.safeActions].filter(Boolean).join('. ');
+}
+
+const SOURCE_ARTICLES: Array<[string, RegExp]> = [
+  ['kb_delivery_customs', /emirates[\s_-]*post|delivery|courier|customs|parcel|shipment|aramex/i],
+  ['kb_government_authority', /uae[\s_-]*pass|emirates[\s_-]*id|police|gov|authority|fine|icp|tdra/i],
+  ['kb_bank_impersonation', /bank|kyc|otp|card|cbuae/i],
+  ['kb_job_visa_fraud', /job|visa|recruit|employment/i],
+  ['kb_investment_crypto', /invest|crypto|trading|forex/i],
+  ['kb_digital_payment_fraud', /payment|wallet|refund|qr/i],
+];
+
+/** Knowledge Centre article that explains a retrieved source, if one fits. */
+export function knowledgeArticleForSource(source: string): string | null {
+  return SOURCE_ARTICLES.find(([, pattern]) => pattern.test(source))?.[0] ?? null;
+}

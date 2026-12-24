@@ -20,12 +20,13 @@ import {
 
 interface KnowledgeCentreProps {
   language: Language;
+  initialArticleId?: string | null;
 }
 
-export const KnowledgeCentre: React.FC<KnowledgeCentreProps> = ({ language }) => {
+export const KnowledgeCentre: React.FC<KnowledgeCentreProps> = ({ language, initialArticleId }) => {
   const t = translations[language];
   const [selectedArticleId, setSelectedArticleId] = useState<string>(
-    KNOWLEDGE_ARTICLES[0]!.id
+    KNOWLEDGE_ARTICLES.find((a) => a.id === initialArticleId)?.id ?? KNOWLEDGE_ARTICLES[0]!.id
   );
   const [searchQuery, setSearchQuery] = useState('');
 

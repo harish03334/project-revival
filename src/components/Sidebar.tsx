@@ -207,8 +207,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className={`fixed inset-y-0 z-50 w-72 bg-[#060B17] border-r border-[#15223A] rtl:border-r-0 rtl:border-l p-4 flex flex-col transition-transform duration-200 ease-in-out md:hidden ${
           isMobileOpen
             ? 'translate-x-0'
-            : language === 'ar'
-            ? 'translate-x-full right-0'
             : '-translate-x-full left-0'
         } ${language === 'ar' ? 'right-0' : 'left-0'}`}
       >

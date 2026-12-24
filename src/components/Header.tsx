@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Globe,
-  User,
+  Bell,
   Home,
   Shield,
   BookOpen,
@@ -19,6 +19,8 @@ interface HeaderProps {
   language: Language;
   setLanguage: (lang: Language) => void;
   onOpenMobileMenu: () => void;
+  unreadAlerts: number;
+  onOpenTimeline: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -27,6 +29,8 @@ export const Header: React.FC<HeaderProps> = ({
   language,
   setLanguage,
   onOpenMobileMenu,
+  unreadAlerts,
+  onOpenTimeline,
 }) => {
   const t = translations[language];
 
@@ -152,13 +156,25 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
-          {/* User Profile Avatar Silhouette Circle */}
+          {/* Notification bell: opens the Guardian Activity & Scam Timeline */}
           <button
-            onClick={() => setCurrentTab('privacy')}
-            className="w-9 h-9 rounded-full bg-[#091224] border border-[#233555] flex items-center justify-center text-slate-300 hover:border-[#D4AF37] transition-colors shadow-sm"
-            aria-label="User Profile"
+            onClick={onOpenTimeline}
+            className="relative w-9 h-9 rounded-full bg-[#091224] border border-[#233555] flex items-center justify-center text-slate-200 hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors shadow-sm"
+            aria-label={
+              language === 'ar'
+                ? `التنبيهات${unreadAlerts > 0 ? `، ${unreadAlerts} غير مقروءة` : ''}`
+                : `Notifications${unreadAlerts > 0 ? `, ${unreadAlerts} unread` : ''}`
+            }
           >
-            <User className="w-4 h-4 text-slate-300" />
+            <Bell className="w-4 h-4" />
+            {unreadAlerts > 0 && (
+              <span
+                data-testid="bell-badge"
+                className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#070D1B]"
+              >
+                {unreadAlerts > 99 ? '99+' : unreadAlerts}
+              </span>
+            )}
           </button>
         </div>
       </div>

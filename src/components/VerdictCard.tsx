@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Copy,
+  ExternalLink,
   FileText,
   Info,
   MessageCircle,
@@ -14,12 +15,22 @@ import {
 } from 'lucide-react';
 import { Language } from '@/types';
 import { speechService } from '@/services/speechService';
-import { ScanRecord, buildEcrimeReport, familyAlertUrl } from '@/services/scanService';
+import {
+  ScanRecord,
+  buildEcrimeReport,
+  familyAlertUrl,
+  riskLevelLabel,
+  shouldVoiceAlert,
+  voiceAlertText,
+} from '@/services/scanService';
 
 interface VerdictCardProps {
   scan: ScanRecord;
   language: Language;
   onClose?: () => void;
+  /** Read the verdict aloud by itself when the scan is risky enough */
+  autoSpeak?: boolean;
+  onOpenSource?: (source: string) => void;
 }
 
 const LEVEL_STYLE = {
@@ -43,7 +54,7 @@ const LEVEL_STYLE = {
   },
 } as const;
 
-export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClose }) => {
+export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClose, autoSpeak = false, onOpenSource }) => {
   const ar = language === 'ar';
   const style = LEVEL_STYLE[scan.riskLevel];
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -55,12 +66,20 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     setShowReport(false);
     setCopied(false);
     setIsSpeaking(false);
+    if (autoSpeak && shouldVoiceAlert(scan.riskScore)) {
+      speechService.speak(
+        voiceAlertText(scan),
+        scan.language,
+        () => setIsSpeaking(true),
+        () => setIsSpeaking(false),
+      );
+    }
     return () => speechService.stopSpeaking();
+    // Only a new scan restarts the alert
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scan.id]);
 
-  const levelLabel = ar
-    ? { High: 'خطورة عالية', Medium: 'خطورة متوسطة', Low: 'خطورة منخفضة' }[scan.riskLevel]
-    : `${scan.riskLevel} Risk`;
+  const levelLabel = riskLevelLabel(scan.riskLevel, language);
 
   const handleListen = () => {
     if (isSpeaking) {
@@ -68,9 +87,8 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
       setIsSpeaking(false);
       return;
     }
-    const advice = [levelLabel, scan.reason, ...scan.safeActions].filter(Boolean).join('. ');
     const started = speechService.speak(
-      advice,
+      voiceAlertText(scan),
       scan.language,
       () => setIsSpeaking(true),
       () => setIsSpeaking(false),
@@ -187,12 +205,16 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
           {scan.retrievedSources.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {scan.retrievedSources.map((source) => (
-                <span
+                <button
                   key={source}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#D4AF37]/10 border border-[#D4AF37]/40 text-[#F0D98A]"
+                  type="button"
+                  onClick={() => onOpenSource?.(source)}
+                  title={ar ? 'افتح في مركز المعرفة' : 'Open in Knowledge Centre'}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#D4AF37]/10 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 hover:border-[#D4AF37] text-[#F0D98A] transition-colors"
                 >
-                  {source}
-                </span>
+                  <span>{source}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </button>
               ))}
             </div>
           ) : (

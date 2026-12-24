@@ -41,14 +41,17 @@ const dubaiHeroSkyline = dubaiHeroAsset.url;
 const DEMO_SCAMS = [
   {
     label: 'Fake Emirates Post Fee',
+    labelAr: 'رسوم بريد الإمارات المزيفة',
     text: 'Emirates Post: Pay AED 14.50 customs fee at emiratespost-uae-verify.com',
   },
   {
     label: 'Fake UAE Pass Alert',
+    labelAr: 'تنبيه UAE PASS المزيف',
     text: 'UAE PASS: Your digital ID will be suspended in 2 hours. Verify biometrics now at uaepass-kyc-update.net',
   },
   {
     label: 'Fake Central Bank KYC',
+    labelAr: 'تحديث بيانات المصرف المركزي المزيف',
     text: 'UAE Central Bank: Your bank account is frozen due to EID expiry. Call +971509981234 immediately.',
   },
 ];
@@ -58,6 +61,7 @@ interface MainDashboardProps {
   scans: ScanRecord[];
   onScanCompleted: (scan: ScanRecord) => void;
   setCurrentTab: (tab: NavigationTab) => void;
+  onOpenSource: (source: string) => void;
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
@@ -65,6 +69,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   scans,
   onScanCompleted,
   setCurrentTab,
+  onOpenSource,
 }) => {
   const t = translations[language];
 
@@ -74,6 +79,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   const [textInput, setTextInput] = useState<string>('');
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [activeScan, setActiveScan] = useState<ScanRecord | null>(null);
+  // The scan that just came back, so only a new verdict is read aloud by itself
+  const [freshScanId, setFreshScanId] = useState<string | null>(null);
   const verdictRef = useRef<HTMLDivElement>(null);
   const [permissionError, setPermissionError] = useState<string | null>(null);
 
@@ -152,6 +159,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
     try {
       const scan = await runScan(textToScan, language);
       setNow(Date.now());
+      setFreshScanId(scan.id);
       setActiveScan(scan);
       onScanCompleted(scan);
     } finally {
@@ -436,7 +444,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                 title={demo.text}
                 className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#1A1408]/90 hover:bg-[#2A200C] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors backdrop-blur-sm disabled:opacity-50"
               >
-                {demo.label}
+                {language === 'ar' ? demo.labelAr : demo.label}
               </button>
             ))}
           </div>
@@ -526,7 +534,10 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <VerdictCard
             scan={activeScan}
             language={language}
+            autoSpeak={activeScan.id === freshScanId}
+            onOpenSource={onOpenSource}
             onClose={() => {
+              setFreshScanId(null);
               setActiveScan(null);
               setTextInput('');
               setTranscript('');

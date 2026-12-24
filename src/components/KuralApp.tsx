@@ -18,9 +18,33 @@ import { FamilySafety } from './FamilySafety';
 import { SafetyTips } from './SafetyTips';
 import { SettingsAndArchitecture } from './SettingsAndArchitecture';
 import { SocOperationsDashboard } from './SocOperationsDashboard';
-import { ScanRecord, SCANS_STORAGE_KEY, localToScan } from '@/services/scanService';
+import { GuardianTimeline } from './GuardianTimeline';
+import {
+  ScanRecord,
+  SCANS_STORAGE_KEY,
+  knowledgeArticleForSource,
+  localToScan,
+  unreadAlertCount,
+} from '@/services/scanService';
 
 const SESSION_STORAGE_KEY = 'kural_kavasam_uae_session';
+const TIMELINE_SEEN_KEY = 'kural_kavasam_uae_timeline_seen';
+const TIMELINE_CLEARED_KEY = 'kural_kavasam_uae_timeline_cleared';
+
+const readStamp = (key: string) => {
+  try {
+    return Number(localStorage.getItem(key)) || 0;
+  } catch {
+    return 0;
+  }
+};
+const writeStamp = (key: string, value: number) => {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore quota
+  }
+};
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavigationTab>('assistant');
@@ -61,11 +85,46 @@ export default function App() {
     });
   };
 
-  // Sync document language and text direction (RTL for Arabic, LTR for English)
+  // The layout never mirrors: Arabic only changes the words, not which side things sit on
   useEffect(() => {
-    document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dir = 'ltr';
     document.documentElement.lang = language;
   }, [language]);
+
+  // Notification bell and its timeline drawer
+  const [isTimelineOpen, setIsTimelineOpen] = useState(false);
+  const [timelineSeenAt, setTimelineSeenAt] = useState(0);
+  const [timelineClearedAt, setTimelineClearedAt] = useState(0);
+  useEffect(() => {
+    setTimelineSeenAt(readStamp(TIMELINE_SEEN_KEY));
+    setTimelineClearedAt(readStamp(TIMELINE_CLEARED_KEY));
+  }, []);
+
+  const markTimelineSeen = () => {
+    const stamp = Date.now();
+    setTimelineSeenAt(stamp);
+    writeStamp(TIMELINE_SEEN_KEY, stamp);
+  };
+  const openTimeline = () => {
+    markTimelineSeen();
+    setIsTimelineOpen(true);
+  };
+  const closeTimeline = React.useCallback(() => setIsTimelineOpen(false), []);
+  const clearTimeline = () => {
+    const stamp = Date.now();
+    setTimelineClearedAt(stamp);
+    writeStamp(TIMELINE_CLEARED_KEY, stamp);
+    markTimelineSeen();
+  };
+  const timelineScans = scans.filter((scan) => scan.timestamp > timelineClearedAt);
+  const unreadAlerts = unreadAlertCount(timelineScans, timelineSeenAt);
+
+  // A knowledge source pill opens the matching Knowledge Centre article
+  const [knowledgeArticleId, setKnowledgeArticleId] = useState<string | null>(null);
+  const openKnowledgeSource = (source: string) => {
+    setKnowledgeArticleId(knowledgeArticleForSource(source));
+    setCurrentTab('knowledge');
+  };
 
   // Persist assessments in session storage only
   const handleAssessmentCompleted = (newAssessment: AssessmentResult) => {
@@ -93,7 +152,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#060B17] text-slate-100 flex flex-col font-sans">
+    <div dir="ltr" className="min-h-screen bg-[#060B17] text-slate-100 flex flex-col font-sans">
       {/* Top Header Bar across full width (as in reference image) */}
       <Header
         currentTab={currentTab}
@@ -101,6 +160,16 @@ export default function App() {
         language={language}
         setLanguage={setLanguage}
         onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
+        unreadAlerts={unreadAlerts}
+        onOpenTimeline={openTimeline}
+      />
+
+      <GuardianTimeline
+        open={isTimelineOpen}
+        onClose={closeTimeline}
+        scans={timelineScans}
+        language={language}
+        onClear={clearTimeline}
       />
 
       {/* Main Container below Header */}
@@ -123,6 +192,7 @@ export default function App() {
                 scans={scans}
                 onScanCompleted={addScan}
                 setCurrentTab={setCurrentTab}
+                onOpenSource={openKnowledgeSource}
               />
             )}
 
@@ -156,7 +226,11 @@ export default function App() {
             )}
 
             {currentTab === 'knowledge' && (
-              <KnowledgeCentre language={language} />
+              <KnowledgeCentre
+                key={knowledgeArticleId ?? 'default'}
+                language={language}
+                initialArticleId={knowledgeArticleId}
+              />
             )}
 
             {currentTab === 'reports' && (
