@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Imported app (Kural Kavasam UAE)
+- The whole app is one screen: `src/routes/index.tsx` renders `src/components/KuralApp.tsx`, which switches tabs in state. Why: migrated as-is from a Google AI Studio single-page app.
+- Imported components keep their hard-coded Tailwind colors rather than semantic tokens. Why: preserves the original look exactly.
+- Scam analysis runs only in the browser (`src/engine/scamRules.ts`); results live in sessionStorage, never on a server. Why: the app's privacy promise.

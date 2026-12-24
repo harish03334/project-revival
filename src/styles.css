@@ -32,6 +32,8 @@
  */
 
 @theme inline {
+  --font-sans: var(--font-sans-stack);
+  --font-mono: var(--font-mono-stack);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -75,9 +77,12 @@
 }
 
 :root {
+  --font-sans-stack: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-arabic: 'Cairo', 'Segoe UI', Tahoma, sans-serif;
+  --font-mono-stack: 'JetBrains Mono', monospace;
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --background: oklch(0.166 0.035 265);
+  --foreground: oklch(0.968 0.007 247.896);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.129 0.042 264.695);
   --popover: var(--card);
@@ -156,3 +161,65 @@
     color: var(--color-foreground);
   }
 }
+
+@layer base {
+  /* Imported app styles its own borders; match the source default */
+  * {
+    border-color: currentColor;
+  }
+
+  html {
+    font-family: var(--font-sans-stack);
+    color-scheme: dark;
+    background-color: #080d1a;
+  }
+
+  html[dir="rtl"] {
+    font-family: var(--font-arabic);
+  }
+}
+
+/* Custom scrollbar for clean enterprise look */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #080D1A;
+}
+::-webkit-scrollbar-thumb {
+  background: #1E293B;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+
+/* Sound wave animations for voice assistant */
+@keyframes voice-wave {
+  0%, 100% { height: 8px; opacity: 0.4; }
+  50% { height: 36px; opacity: 1; }
+}
+
+@keyframes radar-pulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  50% { transform: scale(1.15); opacity: 0.2; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+@keyframes subtle-breath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+.animate-voice-wave-1 { animation: voice-wave 0.9s ease-in-out infinite; }
+.animate-voice-wave-2 { animation: voice-wave 0.7s ease-in-out infinite 0.15s; }
+.animate-voice-wave-3 { animation: voice-wave 1.1s ease-in-out infinite 0.3s; }
+.animate-voice-wave-4 { animation: voice-wave 0.8s ease-in-out infinite 0.1s; }
+.animate-voice-wave-5 { animation: voice-wave 1.2s ease-in-out infinite 0.25s; }
+.animate-voice-wave-6 { animation: voice-wave 0.75s ease-in-out infinite 0.4s; }
+.animate-voice-wave-7 { animation: voice-wave 1.0s ease-in-out infinite 0.2s; }
+
+.animate-radar { animation: radar-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+.animate-breath { animation: subtle-breath 4s ease-in-out infinite; }
+

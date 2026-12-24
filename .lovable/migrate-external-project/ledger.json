@@ -1,0 +1,96 @@
+{
+  "source": "code-archive (Google AI Studio export: Vite + React 19 + Tailwind v4 single-page app)",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "src/App.tsx, src/components/*, src/engine, src/data, src/localization, src/services, src/types",
+      "outcome": "migrate",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "schema",
+      "source": "none detected (no database client, ORM or schema files)",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "records",
+      "source": "browser sessionStorage only (key kural_kavasam_uae_session)",
+      "outcome": "preserve (stays in the visitor's browser session, by design: privacy-first)",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "auth identities",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "authorization",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "bundled images: src/assets/images/dubai_skyline_hero_*.jpg, public/assets/aistudio/kural-dashboard_*.jpg (other public/assets/aistudio images are unreferenced)",
+      "outcome": "migrate referenced images to hosted assets; skip unreferenced",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "external providers",
+      "source": "Gemini, Pinecone, notification and police-reporting services are explicit 'Phase 2 / not connected' stubs; @google/genai, express, dotenv are listed in package.json but never imported",
+      "outcome": "preserve stubs as-is; drop unused packages",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "browser speech (Web Speech API, microphone)",
+      "source": "src/services/speechService.ts",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "User tries Tap to Speak in their own browser (headless check cannot grant a microphone)"
+    },
+    {
+      "capability": "public endpoints, callbacks, webhooks",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "schedules",
+      "source": "none detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "secrets",
+      "source": ".env.example names GEMINI_API_KEY and APP_URL; no code reads them",
+      "outcome": "not needed",
+      "status": "verified",
+      "next_action": null
+    },
+    {
+      "capability": "cutover",
+      "source": "AI Studio hosted app",
+      "outcome": "publish from Lovable when ready",
+      "status": "pending",
+      "next_action": "User publishes"
+    },
+    {
+      "capability": "verification",
+      "source": "-",
+      "outcome": "build + browser check of main flows",
+      "status": "verified",
+      "next_action": null
+    }
+  ]
+}

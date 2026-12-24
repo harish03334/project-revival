@@ -1,0 +1,613 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Mic,
+  MicOff,
+  Send,
+  Keyboard,
+  Shield,
+  ShieldCheck,
+  BookOpen,
+  FileText,
+  Clock,
+  ArrowRight,
+  AlertTriangle,
+  CheckCircle2,
+  AlertOctagon,
+  RotateCcw,
+} from 'lucide-react';
+import { AssessmentResult, Language, NavigationTab } from '../types';
+import { translations } from '../localization/translations';
+import { RecognitionStatus, speechService } from '../services/speechService';
+import { assessScam } from '../engine/scamRules';
+import {
+  UaeGeometricPattern,
+  DubaiSkylineIllustration,
+  UaeWavingFlag,
+} from './common/UaeVisuals';
+import { AssessmentCard } from './AssessmentCard';
+import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
+
+const dubaiHeroSkyline = dubaiHeroAsset.url;
+
+interface MainDashboardProps {
+  language: Language;
+  onAssessmentCompleted: (assessment: AssessmentResult) => void;
+  sessionAssessments: AssessmentResult[];
+  setCurrentTab: (tab: NavigationTab) => void;
+}
+
+export const MainDashboard: React.FC<MainDashboardProps> = ({
+  language,
+  onAssessmentCompleted,
+  sessionAssessments,
+  setCurrentTab,
+}) => {
+  const t = translations[language];
+
+  // Voice & Input States
+  const [recognitionStatus, setRecognitionStatus] = useState<RecognitionStatus>('idle');
+  const [transcript, setTranscript] = useState<string>('');
+  const [textInput, setTextInput] = useState<string>('');
+  const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  const [activeAssessment, setActiveAssessment] = useState<AssessmentResult | null>(null);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+
+  // Check Web Speech support
+  // Checked after load: the server cannot know what the browser supports
+  const [isSpeechSupported, setIsSpeechSupported] = useState(true);
+  useEffect(() => {
+    setIsSpeechSupported(speechService.isRecognitionSupported());
+  }, []);
+
+  // Dynamic Session Score calculation
+  const highThreatCount = sessionAssessments.filter((a) => a.riskLevel === 'high').length;
+  const mediumThreatCount = sessionAssessments.filter((a) => a.riskLevel === 'medium').length;
+  const totalScans = sessionAssessments.length;
+
+  const safetyScore =
+    totalScans === 0
+      ? 100
+      : Math.max(20, Math.round(100 - (highThreatCount * 35 + mediumThreatCount * 15)));
+
+  // Initial Sample Recent Activity cards matching Image 1
+  const defaultRecentActivity = [
+    {
+      id: 'default-1',
+      category: 'sms',
+      categoryLabel: language === 'ar' ? 'رسالة آمنة' : 'Safe Message',
+      timeLabel: language === 'ar' ? 'منذ دقيقتين' : '2 mins ago',
+      riskLevel: 'low' as const,
+    },
+    {
+      id: 'default-2',
+      category: 'call',
+      categoryLabel: language === 'ar' ? 'مكالمة مشبوهة' : 'Suspicious Call',
+      timeLabel: language === 'ar' ? 'منذ 5 دقائق' : '5 mins ago',
+      riskLevel: 'medium' as const,
+    },
+    {
+      id: 'default-3',
+      category: 'link',
+      categoryLabel: language === 'ar' ? 'رابط آمن' : 'Safe Link',
+      timeLabel: language === 'ar' ? 'منذ 10 دقائق' : '10 mins ago',
+      riskLevel: 'low' as const,
+    },
+    {
+      id: 'default-4',
+      category: 'sms',
+      categoryLabel: language === 'ar' ? 'رسالة عالية الخطورة' : 'High Risk Message',
+      timeLabel: language === 'ar' ? 'منذ 15 دقيقة' : '15 mins ago',
+      riskLevel: 'high' as const,
+    },
+  ];
+
+  const handleStartListening = async () => {
+    setPermissionError(null);
+    setRecognitionStatus('requesting_permission');
+
+    const perm = await speechService.requestMicrophonePermission();
+    if (!perm.granted) {
+      setRecognitionStatus('error');
+      setPermissionError(t.voice.micDenied);
+      return;
+    }
+
+    speechService.startListening({
+      lang: language,
+      onResult: (payload) => {
+        setTranscript(payload.transcript);
+        setTextInput(payload.transcript);
+      },
+      onError: (err) => {
+        setPermissionError(err);
+      },
+      onStatusChange: (status) => {
+        setRecognitionStatus(status);
+      },
+    });
+  };
+
+  const handleStopListening = () => {
+    speechService.stopListening();
+    setRecognitionStatus('stopped');
+  };
+
+  const handleAnalyze = (overrideText?: string) => {
+    const textToScan = overrideText || textInput || transcript;
+    if (!textToScan.trim()) return;
+
+    if (recognitionStatus === 'listening') {
+      speechService.stopListening();
+      setRecognitionStatus('stopped');
+    }
+
+    setIsAnalyzing(true);
+    const result = assessScam(textToScan, language);
+    result.inputType = transcript && !textInput ? 'voice' : 'text';
+
+    setActiveAssessment(result);
+    onAssessmentCompleted(result);
+    setIsAnalyzing(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* =========================================================================
+          MAIN HERO PANEL (Exact Reproduction of Image 1)
+          ========================================================================= */}
+      <div className="relative rounded-3xl bg-[#070D1B] border border-[#1C2C48] p-6 sm:p-8 lg:p-10 shadow-2xl overflow-hidden min-h-[480px] flex flex-col justify-between">
+        {/* Real High-Resolution Photographic Dubai Skyline Backdrop (Burj Khalifa & Marina at Night) */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <img
+            src={dubaiHeroSkyline}
+            alt="Dubai Skyline at Night"
+            className="w-full h-full object-cover object-center filter contrast-105 brightness-90"
+          />
+          {/* Deep Navy Scrim to ensure crisp contrast and WCAG AA legibility */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#060B17]/75 via-[#070D1B]/70 to-[#040812]/95" />
+        </div>
+
+        {/* Authentic Islamic Geometric Arch Pattern Overlays in Corners */}
+        <div className="absolute top-0 left-0 w-80 h-80 -translate-x-16 -translate-y-16 pointer-events-none z-10">
+          <UaeGeometricPattern className="w-full h-full" opacity={0.3} />
+        </div>
+        <div className="absolute top-0 right-0 w-80 h-80 translate-x-16 -translate-y-16 pointer-events-none z-10">
+          <UaeGeometricPattern className="w-full h-full" opacity={0.25} />
+        </div>
+
+        {/* Central Content */}
+        <div className="relative z-20 flex flex-col items-center text-center max-w-3xl mx-auto pt-2">
+          {/* UAE Cyber Safety Platform Badge (Matching Image 1) */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0C172E]/95 border border-[#23385E] text-xs font-semibold text-slate-200 mb-4 shadow-md backdrop-blur-md">
+            <span className="text-sm">🇦🇪</span>
+            <span className="font-sans">
+              {language === 'ar' ? 'منصة الأمان السيبراني بدولة الإمارات' : 'UAE Cyber Safety Platform'}
+            </span>
+            <span className="text-slate-500">·</span>
+            <span className="text-emerald-400 flex items-center gap-1 font-mono text-[11px]">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{language === 'ar' ? 'المرحلة 1 · محرك القواعد نشط' : 'Phase 1 · Local Rules Active'}</span>
+            </span>
+          </div>
+
+          {/* Main Headline (Matching Image 1: Exact 2 Lines) */}
+          <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-black text-white tracking-tight leading-[1.2] drop-shadow-md">
+            {language === 'ar' ? (
+              <>
+                <span className="block">احمِ نفسك من</span>
+                <span className="block mt-1">
+                  احتيال{' '}
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F5D061] via-[#D4AF37] to-[#C5A880]">
+                    الإمارات
+                  </span>{' '}
+                  السيبراني
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="block">Protect Yourself from</span>
+                <span className="block mt-1">
+                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#F5D061] via-[#D4AF37] to-[#C5A880]">
+                    UAE
+                  </span>{' '}
+                  Cyber Scams & Fraud
+                </span>
+              </>
+            )}
+          </h1>
+
+          {/* Subtitle (Matching Image 1) */}
+          <p className="mt-3 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed drop-shadow">
+            {language === 'ar'
+              ? 'حلل المكالمات المشبوهة، ورسائل SMS، والإشعارات المصرفية. احصل على إرشادات فورية بالعربية أو الإنجليزية عبر مساعدنا الصوتي.'
+              : 'Analyze suspicious calls, SMS, and messages. Get instant safety advice in English or Arabic, with our AI-powered assistant.'}
+          </p>
+
+          {/* 4 Feature Action Chips Row (Matching Image 1) */}
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs">
+            <button
+              onClick={() => setCurrentTab('checker')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+            >
+              <Shield className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{language === 'ar' ? 'اكتشاف الاحتيال' : 'Detect Scams'}</span>
+            </button>
+            <button
+              onClick={() => handleStartListening()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+            >
+              <Mic className="w-3.5 h-3.5 text-[#D4AF37]" />
+              <span>{language === 'ar' ? 'إرشاد صوتي' : 'Get Voice Guidance'}</span>
+            </button>
+            <button
+              onClick={() => setCurrentTab('knowledge')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-sky-400" />
+              <span>{language === 'ar' ? 'تعلم نصائح الأمان' : 'Learn Safety Tips'}</span>
+            </button>
+            <button
+              onClick={() => setCurrentTab('reports')}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+            >
+              <FileText className="w-3.5 h-3.5 text-amber-400" />
+              <span>{language === 'ar' ? 'إبلاغ عن واقعة' : 'Report Incidents'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Center: Glowing Voice Assistant Microphone Core with Waveforms (Matching Image 1) */}
+        <div className="relative z-20 my-6 flex flex-col items-center">
+          <div className="flex items-center justify-center gap-4 sm:gap-8 w-full max-w-xl">
+            {/* Left Soundwave Equalizer */}
+            <div className="flex items-center gap-1 sm:gap-1.5 h-12 w-28 sm:w-36 justify-end">
+              {recognitionStatus === 'listening' ? (
+                <>
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-1" />
+                  <span className="w-1.5 rounded-full bg-[#D4AF37] animate-voice-wave-2" />
+                  <span className="w-1.5 rounded-full bg-emerald-300 animate-voice-wave-3" />
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-4" />
+                  <span className="w-1.5 rounded-full bg-[#D4AF37] animate-voice-wave-5" />
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-6" />
+                </>
+              ) : (
+                <div className="flex items-center gap-1.5 opacity-60">
+                  <span className="w-1 h-3 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-6 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-4 rounded-full bg-[#D4AF37]" />
+                  <span className="w-1 h-8 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-5 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-3 rounded-full bg-emerald-400" />
+                </div>
+              )}
+            </div>
+
+            {/* Glowing Center Microphone Disc Button */}
+            <div className="relative">
+              {recognitionStatus === 'listening' && (
+                <div className="absolute -inset-3 rounded-full bg-emerald-500/30 animate-ping" />
+              )}
+              <button
+                onClick={
+                  recognitionStatus === 'listening'
+                    ? handleStopListening
+                    : handleStartListening
+                }
+                disabled={!isSpeechSupported}
+                className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 flex flex-col items-center justify-center transition-all duration-300 transform active:scale-95 shadow-2xl ${
+                  recognitionStatus === 'listening'
+                    ? 'bg-gradient-to-tr from-rose-600 to-rose-500 text-white shadow-rose-950/60 ring-4 ring-rose-500/30'
+                    : 'bg-gradient-to-tr from-[#10B981] via-[#059669] to-[#047857] text-white shadow-emerald-950/60 hover:scale-105 ring-4 ring-emerald-500/25'
+                }`}
+                aria-label="Toggle Voice Analysis"
+              >
+                <div className="w-full h-full rounded-full bg-[#070F22]/95 flex flex-col items-center justify-center p-2 text-center">
+                  {recognitionStatus === 'listening' ? (
+                    <>
+                      <MicOff className="w-7 h-7 sm:w-8 sm:h-8 text-rose-400 animate-pulse" />
+                      <span className="text-[11px] font-bold text-rose-300 mt-1 uppercase font-mono">
+                        {language === 'ar' ? 'إيقاف' : 'Stop'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Mic className="w-7 h-7 sm:w-8 sm:h-8 text-white" />
+                      <span className="text-[11px] font-bold text-white mt-1 leading-tight font-sans">
+                        {language === 'ar' ? 'اضغط للتحدث' : 'Tap to Speak'}
+                      </span>
+                      <span className="text-[9px] text-slate-400 mt-0.5 hidden sm:block">
+                        {language === 'ar' ? 'أو اكتب رسالتك' : 'or type your message'}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </button>
+            </div>
+
+            {/* Right Soundwave Equalizer */}
+            <div className="flex items-center gap-1 sm:gap-1.5 h-12 w-28 sm:w-36 justify-start">
+              {recognitionStatus === 'listening' ? (
+                <>
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-6" />
+                  <span className="w-1.5 rounded-full bg-[#D4AF37] animate-voice-wave-5" />
+                  <span className="w-1.5 rounded-full bg-emerald-300 animate-voice-wave-4" />
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-3" />
+                  <span className="w-1.5 rounded-full bg-[#D4AF37] animate-voice-wave-2" />
+                  <span className="w-1.5 rounded-full bg-emerald-400 animate-voice-wave-1" />
+                </>
+              ) : (
+                <div className="flex items-center gap-1.5 opacity-60">
+                  <span className="w-1 h-3 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-5 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-8 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-4 rounded-full bg-[#D4AF37]" />
+                  <span className="w-1 h-6 rounded-full bg-emerald-400" />
+                  <span className="w-1 h-3 rounded-full bg-emerald-400" />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Transcript Preview if voice active */}
+          {transcript && (
+            <div className="w-full max-w-xl mt-3 p-3 rounded-xl bg-[#091326]/95 backdrop-blur-md border border-[#23395E] text-xs font-mono text-slate-200 flex items-center justify-between gap-2 shadow-lg">
+              <span className="line-clamp-1 italic text-emerald-300">
+                &ldquo;{transcript}&rdquo;
+              </span>
+              <button
+                onClick={() => {
+                  setTranscript('');
+                  setTextInput('');
+                }}
+                className="text-slate-400 hover:text-white shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Permission Error notice */}
+          {permissionError && (
+            <div className="mt-2 text-xs text-rose-300 bg-rose-950/60 px-3 py-1 rounded-lg border border-rose-800/40">
+              {permissionError}
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Message Input Bar (Matching Image 1) */}
+        <div className="relative z-20 max-w-2xl w-full mx-auto">
+          <div className="flex items-center bg-[#0B152B]/95 rounded-2xl border border-[#22365A] p-2 pl-4 rtl:pl-2 rtl:pr-4 shadow-2xl backdrop-blur-md">
+            <Keyboard className="w-5 h-5 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={textInput}
+              onChange={(e) => setTextInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleAnalyze();
+              }}
+              placeholder={
+                language === 'ar'
+                  ? 'اكتب رسالتك أو صف المكالمة المشبوهة هنا...'
+                  : 'Type your message here...'
+              }
+              className="w-full bg-transparent border-0 px-3 py-2 text-xs sm:text-sm text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-0"
+            />
+            <button
+              onClick={() => handleAnalyze()}
+              disabled={!textInput.trim() && !transcript.trim()}
+              className="w-10 h-10 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 transition-transform active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shadow-md"
+              aria-label="Send Analysis"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Floating Session Safety Score Card (Top Right of Hero on Desktop - Matching Image 1) */}
+        <div className="hidden lg:block absolute top-6 right-6 rtl:right-auto rtl:left-6 z-20 w-60 p-4 rounded-2xl bg-[#081226]/90 border border-[#1E3052] shadow-2xl backdrop-blur-md">
+          <div className="flex items-center gap-2 text-xs font-bold text-white mb-2">
+            <div className="w-5 h-5 rounded-md bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Shield className="w-3.5 h-3.5 text-emerald-400" />
+            </div>
+            <span className="font-sans font-bold text-[13px]">
+              {language === 'ar' ? 'مؤشر أمان الجلسة' : 'Your Safety Score'}
+            </span>
+          </div>
+
+          {/* SVG Semi-Circular Gauge Matching Image 1 Exactly */}
+          <div className="flex flex-col items-center my-1">
+            <div className="relative w-36 h-20 flex items-center justify-center">
+              <svg viewBox="0 0 120 70" className="w-full h-full">
+                <defs>
+                  <linearGradient id="safetyScoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#10B981" />
+                    <stop offset="50%" stopColor="#34D399" />
+                    <stop offset="100%" stopColor="#FBBF24" />
+                  </linearGradient>
+                </defs>
+                {/* Background Track */}
+                <path
+                  d="M 12 60 A 48 48 0 0 1 108 60"
+                  fill="none"
+                  stroke="#16233B"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                />
+                {/* Active Score Arc */}
+                <path
+                  d="M 12 60 A 48 48 0 0 1 108 60"
+                  fill="none"
+                  stroke={safetyScore >= 80 ? 'url(#safetyScoreGrad)' : '#F59E0B'}
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray="150"
+                  strokeDashoffset={150 - (150 * safetyScore) / 100}
+                  className="transition-all duration-700 ease-out"
+                />
+              </svg>
+
+              {/* Centered Score */}
+              <div className="absolute bottom-1 inset-x-0 flex flex-col items-center justify-center">
+                <span className="text-2xl font-black font-mono text-white leading-none">
+                  {safetyScore}%
+                </span>
+              </div>
+            </div>
+
+            <span className="text-xs font-bold text-emerald-400 flex items-center gap-1 mt-1">
+              <span>✓</span>
+              <span>{safetyScore >= 80 ? (language === 'ar' ? 'آمن جداً' : 'Very Safe') : (language === 'ar' ? 'تهديدات مرصودة' : 'Threats Detected')}</span>
+            </span>
+          </div>
+
+          {/* Small message panel showing current threat status matching Image 1 */}
+          <div className="mt-3 p-2 rounded-xl bg-[#060C1A] border border-[#162540] flex items-center gap-2 text-[11px] text-slate-300">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span className="leading-tight">
+              {highThreatCount === 0
+                ? (language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.')
+                : `${highThreatCount} high-risk scam pattern(s)`}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Assessment Output (if active check performed) */}
+      {activeAssessment && (
+        <div className="scroll-mt-20">
+          <AssessmentCard
+            assessment={activeAssessment}
+            language={language}
+            onReset={() => {
+              setActiveAssessment(null);
+              setTextInput('');
+              setTranscript('');
+            }}
+            onNavigateToReports={() => setCurrentTab('reports')}
+          />
+        </div>
+      )}
+
+      {/* =========================================================================
+          BOTTOM ROW: Recent Activity & A Safer Digital UAE (Matching Image 1)
+          ========================================================================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Left 2 Cols: Recent Activity Card */}
+        <div className="lg:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#14223A]">
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white font-mono">
+              <Clock className="w-4 h-4 text-[#D4AF37]" />
+              <span>{language === 'ar' ? 'النشاط الأخير' : 'Recent Activity'}</span>
+            </div>
+            <button
+              onClick={() => setCurrentTab('checker')}
+              className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold"
+            >
+              <span>{language === 'ar' ? 'عرض الكل' : 'View All'}</span>
+              <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+            </button>
+          </div>
+
+          {/* 4 Activity Cards Strip (Matching Image 1) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            {sessionAssessments.length > 0
+              ? sessionAssessments.slice(0, 4).map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => setActiveAssessment(item)}
+                    className="p-3 rounded-xl bg-[#060C1A] hover:bg-[#0D182E] border border-[#14233C] hover:border-[#1E3356] transition-all cursor-pointer flex items-center gap-3"
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                        item.riskLevel === 'high'
+                          ? 'bg-rose-950/80 text-rose-400 border border-rose-800'
+                          : item.riskLevel === 'medium'
+                          ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
+                          : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
+                      }`}
+                    >
+                      {item.riskLevel === 'high' ? (
+                        <AlertOctagon className="w-4 h-4" />
+                      ) : item.riskLevel === 'medium' ? (
+                        <AlertTriangle className="w-4 h-4" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-bold text-white block truncate">
+                        {item.categoryLabel}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {new Date(item.timestamp).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              : defaultRecentActivity.map((item) => (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      if (item.category === 'call') setCurrentTab('call_scam');
+                      else if (item.category === 'link') setCurrentTab('link_checker');
+                      else setCurrentTab('sms_message');
+                    }}
+                    className="p-3 rounded-xl bg-[#060C1A] hover:bg-[#0D182E] border border-[#14233C] hover:border-[#1E3356] transition-all cursor-pointer flex items-center gap-3"
+                  >
+                    <div
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                        item.riskLevel === 'high'
+                          ? 'bg-rose-950/80 text-rose-400 border border-rose-800'
+                          : item.riskLevel === 'medium'
+                          ? 'bg-amber-950/80 text-amber-400 border border-amber-800'
+                          : 'bg-emerald-950/80 text-emerald-400 border border-emerald-800'
+                      }`}
+                    >
+                      {item.riskLevel === 'high' ? (
+                        <AlertOctagon className="w-4 h-4" />
+                      ) : item.riskLevel === 'medium' ? (
+                        <AlertTriangle className="w-4 h-4" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-xs font-bold text-white block truncate">
+                        {item.categoryLabel}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {item.timeLabel}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+          </div>
+        </div>
+
+        {/* Right 1 Col: A Safer Digital UAE Banner (Matching Image 1) */}
+        <div className="rounded-2xl bg-gradient-to-br from-[#091224] via-[#070D1B] to-[#040812] border border-[#1E2E4E] p-5 shadow-xl flex flex-col justify-between relative overflow-hidden">
+          <div className="flex items-center justify-between mb-1">
+            <UaeWavingFlag className="w-16 h-10 shadow-md" />
+          </div>
+
+          <div className="my-2">
+            <h4 className="text-lg sm:text-xl font-black text-white tracking-tight leading-tight">
+              {language === 'ar' ? 'إمارات رقمية' : 'A Safer'}
+            </h4>
+            <h4 className="text-lg sm:text-xl font-black text-white tracking-tight leading-tight">
+              {language === 'ar' ? 'أكثر أماناً' : 'Digital UAE'}
+            </h4>
+          </div>
+
+          {/* Golden Skyline Artwork Base matching Image 1 */}
+          <div className="pt-2">
+            <DubaiSkylineIllustration className="w-full h-12 text-[#D4AF37]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

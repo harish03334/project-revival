@@ -1,0 +1,60 @@
+import { ServiceStatus } from '../types';
+
+export const SYSTEM_SERVICES: ServiceStatus[] = [
+  {
+    id: 'local_rule_engine',
+    name: 'UAE Heuristic Rule Engine',
+    phase: 'Phase 1',
+    status: 'active',
+    description: 'Deterministic regex & pattern matcher for OTP theft, bank spoofing, delivery scams, and police impersonation.',
+    technicalNote: 'Runs 100% in-browser. Zero network egress. Deterministic execution.',
+  },
+  {
+    id: 'browser_speech',
+    name: 'Browser Web Speech API (STT & TTS)',
+    phase: 'Phase 1',
+    status: 'fallback_ready',
+    description: 'Client-side speech-to-text and text-to-speech utilizing the device native browser engines.',
+    technicalNote: 'Native browser interface. If unsupported, graceful fallback to text input is enforced.',
+  },
+  {
+    id: 'gemini_ai',
+    name: 'Gemini AI Multimodal Intelligence',
+    phase: 'Phase 2',
+    status: 'not_connected',
+    description: 'Deep semantic reasoning, intent classification, and multi-dialect Arabic/English nuance detection.',
+    technicalNote: 'Architecture ready in src/services/geminiService.ts. Deliberately not connected in Phase 1.',
+  },
+  {
+    id: 'pinecone_rag',
+    name: 'Pinecone Vector Retrieval (RAG)',
+    phase: 'Phase 2',
+    status: 'not_connected',
+    description: 'Vectorized vector index containing historical UAE cyber-crime patterns and live scam database.',
+    technicalNote: 'Architecture ready in src/services/pineconeService.ts. Deliberately not connected in Phase 1.',
+  },
+  {
+    id: 'cloud_voice',
+    name: 'High-Fidelity Cloud Neural TTS / STT',
+    phase: 'Phase 2',
+    status: 'not_connected',
+    description: 'Cloud speech synthesis with authentic Emirati/Khaleeji Arabic accent and dialect understanding.',
+    technicalNote: 'Planned cloud voice microservice for enhanced Khaleeji Arabic phonetics.',
+  },
+  {
+    id: 'police_incident_export',
+    name: 'eCrime UAE Direct Filing Gateway',
+    phase: 'Phase 2',
+    status: 'not_connected',
+    description: 'Automated digital reporting dispatch to Dubai Police eCrime and Abu Dhabi Aman portals.',
+    technicalNote: 'Local manual copy template is active in Phase 1; automated dispatch API pending Phase 2.',
+  },
+  {
+    id: 'fraud_notification',
+    name: 'UAE Live Scam Alert Broadcast',
+    phase: 'Phase 2',
+    status: 'not_connected',
+    description: 'Push notification service for newly detected phishing SMS campaigns across UAE networks.',
+    technicalNote: 'Notification service stub defined; active feed planned for Phase 2 rollout.',
+  },
+];
