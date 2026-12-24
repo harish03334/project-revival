@@ -10,17 +10,21 @@ import {
   Info,
   MessageCircle,
   Square,
+  ShieldAlert,
   Volume2,
   X,
 } from 'lucide-react';
 import { Language } from '@/types';
 import { speechService } from '@/services/speechService';
+import { KNOWLEDGE_ARTICLES } from '@/data/knowledgeBase';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   ScanRecord,
   buildEcrimeReport,
   familyAlertUrl,
-  riskLevelLabel,
+  knowledgeArticleForSource,
   shouldVoiceAlert,
+  verdictLabel,
   voiceAlertText,
 } from '@/services/scanService';
 
@@ -66,7 +70,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     setShowReport(false);
     setCopied(false);
     setIsSpeaking(false);
-    if (autoSpeak && shouldVoiceAlert(scan.riskScore)) {
+    if (autoSpeak && shouldVoiceAlert(scan)) {
       speechService.speak(
         voiceAlertText(scan),
         scan.language,
@@ -79,7 +83,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scan.id]);
 
-  const levelLabel = riskLevelLabel(scan.riskLevel, language);
+  const levelLabel = verdictLabel(scan.riskLevel, language);
 
   const handleListen = () => {
     if (isSpeaking) {
@@ -114,60 +118,72 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     >
       <div className="h-1 bg-gradient-to-r from-[#D4AF37]/20 via-[#D4AF37] to-[#D4AF37]/20" />
       <div className="p-5 sm:p-6 space-y-5">
-        {/* Verdict header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold ${style.badge}`}
-            >
-              {style.icon}
-              <span>{levelLabel}</span>
-            </span>
-            <span className="text-xs font-mono text-slate-300">
-              {ar ? 'درجة الخطورة' : 'Risk Score'}{' '}
-              <span className="text-white font-black text-base">{scan.riskScore}</span>
-              <span className="text-slate-500">/100</span>
-            </span>
-            <span
-              data-testid="engine-badge"
-              className={`inline-flex items-center gap-1.5 text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                scan.engine === 'live'
-                  ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
-                  : 'border-[#D4AF37]/40 text-[#E8C766] bg-[#D4AF37]/10'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${scan.engine === 'live' ? 'bg-emerald-400' : 'bg-amber-400'}`}
-              />
-              {scan.engine === 'live'
-                ? ar
-                  ? 'تحقق مباشر من قاعدة المعرفة'
-                  : 'Live knowledge check'
-                : ar
-                ? 'القواعد المحلية'
-                : 'Built-in rules'}
-            </span>
-          </div>
+        {/* Title */}
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="flex items-center gap-2 text-base sm:text-lg font-black text-[#F0D98A] leading-snug">
+            <ShieldAlert className="w-5 h-5 shrink-0" />
+            <span>{ar ? 'تحليل الاحتيال المباشر والتقرير الصوتي' : 'Live Scam Analysis & Voice Report'}</span>
+          </h3>
           {onClose && (
             <button
               onClick={onClose}
               aria-label={ar ? 'إغلاق' : 'Close verdict'}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#12203A]"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#12203A] shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        <div className="h-1.5 rounded-full bg-[#14223A] overflow-hidden">
-          <div className={`h-full ${style.bar} transition-all duration-700`} style={{ width: `${scan.riskScore}%` }} />
-        </div>
-
         <blockquote className="text-xs text-slate-300 italic font-mono bg-[#060C1A] border border-[#16253F] rounded-xl p-3 break-words">
           &ldquo;{scan.userMessage}&rdquo;
         </blockquote>
 
-        {scan.reason && <p className="text-sm text-slate-100 leading-relaxed">{scan.reason}</p>}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            data-testid="engine-badge"
+            className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded-full border ${
+              scan.engine === 'live'
+                ? 'border-emerald-500/40 text-emerald-300 bg-emerald-500/10'
+                : 'border-[#D4AF37]/40 text-[#E8C766] bg-[#D4AF37]/10'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${scan.engine === 'live' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            {scan.engine === 'live'
+              ? ar
+                ? 'تحقق مباشر من قاعدة المعرفة'
+                : 'Live knowledge check'
+              : ar
+              ? 'القواعد المحلية'
+              : 'Built-in rules'}
+          </span>
+          <span
+            data-testid="risk-badge"
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-black ${style.badge}`}
+          >
+            {style.icon}
+            <span>
+              {scan.riskLevel === 'Low'
+                ? `${levelLabel} · ${ar ? 'الخطورة' : 'risk'} ${scan.riskScore}%`
+                : `${levelLabel} ${scan.riskScore}%`}
+            </span>
+          </span>
+        </div>
+
+        <div className="h-1.5 rounded-full bg-[#14223A] overflow-hidden">
+          <div className={`h-full ${style.bar} transition-all duration-700`} style={{ width: `${scan.riskScore}%` }} />
+        </div>
+
+        {scan.reason && (
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wide text-[#E8C766] mb-1.5 font-mono">
+              {scan.riskLevel === 'Low'
+                ? ar ? 'لماذا تبدو الرسالة آمنة' : 'Why This Looks Safe'
+                : ar ? 'لماذا يُعد هذا احتيالاً' : 'Why This Is a Scam'}
+            </h4>
+            <p className="text-sm text-slate-100 leading-relaxed">{scan.reason}</p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-2xl bg-rose-950/20 border border-rose-900/50 p-4">
@@ -214,18 +230,55 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
           </h4>
           {scan.retrievedSources.length > 0 ? (
             <div className="flex flex-wrap gap-2">
-              {scan.retrievedSources.map((source) => (
-                <button
-                  key={source}
-                  type="button"
-                  onClick={() => onOpenSource?.(source)}
-                  title={ar ? 'افتح في مركز المعرفة' : 'Open in Knowledge Centre'}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#D4AF37]/10 hover:bg-[#D4AF37]/25 border border-[#D4AF37]/40 hover:border-[#D4AF37] text-[#F0D98A] transition-colors"
-                >
-                  <span>{source}</span>
-                  <ExternalLink className="w-3 h-3" />
-                </button>
-              ))}
+              {scan.retrievedSources.map((source) => {
+                const article = KNOWLEDGE_ARTICLES.find((item) => item.id === knowledgeArticleForSource(source));
+                return (
+                  <Popover key={source}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono bg-[#D4AF37]/10 hover:bg-[#D4AF37]/25 data-[state=open]:bg-[#D4AF37]/25 border border-[#D4AF37]/40 hover:border-[#D4AF37] data-[state=open]:border-[#D4AF37] text-[#F0D98A] transition-colors"
+                      >
+                        <span>{source}</span>
+                        <Info className="w-3 h-3" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="start"
+                      data-testid="source-popover"
+                      className="w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-[#0B1429] border border-[#D4AF37]/60 text-slate-200 p-4 space-y-2.5 shadow-2xl"
+                    >
+                      <p className="text-[10px] font-mono uppercase tracking-wide text-[#E8C766]">
+                        {ar ? 'القاعدة الإرشادية الإماراتية المطابقة' : 'Matched UAE advisory rule'}
+                      </p>
+                      {article ? (
+                        <>
+                          <p className="text-sm font-bold text-white leading-snug">{article.title}</p>
+                          <p className="text-xs leading-relaxed text-slate-200">{article.uaeSpecificNote}</p>
+                          <p className="text-[11px] font-mono text-emerald-300 leading-relaxed">
+                            {article.verifiedOfficialContact}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => onOpenSource?.(source)}
+                            className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#F0D98A] hover:text-white underline underline-offset-2"
+                          >
+                            <span>{ar ? 'افتح المقال كاملاً في مركز المعرفة' : 'Open the full article in Knowledge Centre'}</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </button>
+                        </>
+                      ) : (
+                        <p className="text-xs leading-relaxed text-slate-300">
+                          {ar
+                            ? 'هذا المرجع استرجعه التحقق المباشر، ولا يوجد له مقال مطابق في مركز المعرفة.'
+                            : 'This reference was retrieved by the live knowledge check. The Knowledge Centre has no matching article for it.'}
+                        </p>
+                      )}
+                      <p className="text-[10px] font-mono text-slate-500 break-all">{source}</p>
+                    </PopoverContent>
+                  </Popover>
+                );
+              })}
             </div>
           ) : (
             <p className="text-xs text-slate-400">
@@ -263,7 +316,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#0E1930] hover:bg-[#16274B] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors"
           >
             {isSpeaking ? <Square className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            <span>{isSpeaking ? (ar ? 'إيقاف القراءة' : 'Stop Listening') : ar ? 'استمع للنصيحة' : 'Listen to Advice'}</span>
+            <span>{isSpeaking ? (ar ? 'إيقاف الصوت' : 'Stop Voice') : ar ? 'إعادة تشغيل الشرح الصوتي' : 'Replay Voice Explanation'}</span>
           </button>
           <button
             onClick={() => setShowReport((open) => !open)}

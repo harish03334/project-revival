@@ -4,7 +4,8 @@ import {
   currentRiskStatus,
   parseWebhookResponse,
   shouldVoiceAlert,
-  unreadAlertCount,
+  detectedScamCount,
+  voiceAlertText,
   threatCategoryOf,
   type ScanRecord,
 } from '@/services/scanService';
@@ -108,16 +109,25 @@ describe('voice alert and notification bell', () => {
     engine: 'live',
   });
 
-  it('speaks automatically from risk score 40 upwards', () => {
-    expect(shouldVoiceAlert(39)).toBe(false);
-    expect(shouldVoiceAlert(40)).toBe(true);
-    expect(shouldVoiceAlert(95)).toBe(true);
+  it('speaks automatically from risk score 40 upwards, or when rated Medium or High', () => {
+    expect(shouldVoiceAlert({ riskScore: 39, riskLevel: 'Low' })).toBe(false);
+    expect(shouldVoiceAlert({ riskScore: 40, riskLevel: 'Low' })).toBe(true);
+    expect(shouldVoiceAlert({ riskScore: 30, riskLevel: 'Medium' })).toBe(true);
+    expect(shouldVoiceAlert({ riskScore: 95, riskLevel: 'High' })).toBe(true);
   });
 
-  it('counts only High and Medium scans made since the timeline was last opened', () => {
+  it('counts every High and Medium scan on the bell', () => {
     const scans = [scan('High', 300), scan('Low', 250), scan('Medium', 200), scan('High', 100)];
-    expect(unreadAlertCount(scans, 150)).toBe(2);
-    expect(unreadAlertCount(scans, 0)).toBe(3);
-    expect(unreadAlertCount(scans, 300)).toBe(0);
+    expect(detectedScamCount(scans)).toBe(3);
+    expect(detectedScamCount([scan('Low', 1)])).toBe(0);
+  });
+
+  it('explains the score and scam type, then why, then the first safe action', () => {
+    const text = voiceAlertText({ ...scan('High', 1), safeActions: ['Do not click', 'Call 901'] });
+    const order = ['risk score 95 out of 100', 'delivery and customs fee scam', 'Why it is a scam: Phishing', 'Warning signs: Suspicious domain', 'What to do now: Do not click'];
+    const at = order.map((part) => text.indexOf(part));
+    expect(at.every((index) => index >= 0)).toBe(true);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+    expect(text).not.toContain('Call 901');
   });
 });

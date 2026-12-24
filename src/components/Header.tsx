@@ -8,6 +8,8 @@ import {
   FileText,
   Lock,
   ChevronDown,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { Language, NavigationTab } from '../types';
 import { translations } from '../localization/translations';
@@ -21,6 +23,8 @@ interface HeaderProps {
   onOpenMobileMenu: () => void;
   unreadAlerts: number;
   onOpenTimeline: () => void;
+  autoVoice: boolean;
+  onToggleAutoVoice: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -31,6 +35,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenMobileMenu,
   unreadAlerts,
   onOpenTimeline,
+  autoVoice,
+  onToggleAutoVoice,
 }) => {
   const t = translations[language];
 
@@ -133,6 +139,27 @@ export const Header: React.FC<HeaderProps> = ({
             <Shield className="w-5 h-5 text-[#D4AF37]" />
           </button>
 
+          {/* Auto-Voice Guardian: reads risky verdicts aloud by itself */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoVoice}
+            onClick={onToggleAutoVoice}
+            data-testid="auto-voice-toggle"
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold whitespace-nowrap transition-colors ${
+              autoVoice
+                ? 'bg-[#D4AF37]/15 border-[#D4AF37]/70 text-[#F0D98A] hover:bg-[#D4AF37]/25'
+                : 'bg-[#091224]/90 border-[#233555] text-slate-400 hover:text-white'
+            }`}
+          >
+            {autoVoice ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            <span>
+              {language === 'ar'
+                ? `الحارس الصوتي التلقائي: ${autoVoice ? 'مفعّل' : 'متوقف'}`
+                : `Auto-Voice Guardian: ${autoVoice ? 'ON' : 'OFF'}`}
+            </span>
+          </button>
+
           {/* Bilingual Language Selector Pill */}
           <div className="flex items-center bg-[#091224]/90 rounded-full border border-[#233555] px-3 py-1.5 shadow-sm text-xs font-medium">
             <button
@@ -156,14 +183,14 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
-          {/* Notification bell: opens the Guardian Activity & Scam Timeline */}
+          {/* Notification bell: opens Scam Alerts & Voice History */}
           <button
             onClick={onOpenTimeline}
             className="relative w-9 h-9 rounded-full bg-[#091224] border border-[#233555] flex items-center justify-center text-slate-200 hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors shadow-sm"
             aria-label={
               language === 'ar'
-                ? `التنبيهات${unreadAlerts > 0 ? `، ${unreadAlerts} غير مقروءة` : ''}`
-                : `Notifications${unreadAlerts > 0 ? `, ${unreadAlerts} unread` : ''}`
+                ? `التنبيهات${unreadAlerts > 0 ? `، ${unreadAlerts} تنبيه احتيال` : ''}`
+                : `Notifications${unreadAlerts > 0 ? `, ${unreadAlerts} scam alerts` : ''}`
             }
           >
             <Bell className="w-4 h-4" />

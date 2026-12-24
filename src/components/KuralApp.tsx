@@ -19,16 +19,17 @@ import { SafetyTips } from './SafetyTips';
 import { SettingsAndArchitecture } from './SettingsAndArchitecture';
 import { SocOperationsDashboard } from './SocOperationsDashboard';
 import { GuardianTimeline } from './GuardianTimeline';
+import { speechService } from '@/services/speechService';
 import {
   ScanRecord,
   SCANS_STORAGE_KEY,
   knowledgeArticleForSource,
   localToScan,
-  unreadAlertCount,
+  detectedScamCount,
 } from '@/services/scanService';
 
 const SESSION_STORAGE_KEY = 'kural_kavasam_uae_session';
-const TIMELINE_SEEN_KEY = 'kural_kavasam_uae_timeline_seen';
+const AUTO_VOICE_KEY = 'kural_kavasam_uae_auto_voice';
 const TIMELINE_CLEARED_KEY = 'kural_kavasam_uae_timeline_cleared';
 
 const readStamp = (key: string) => {
@@ -93,31 +94,37 @@ export default function App() {
 
   // Notification bell and its timeline drawer
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
-  const [timelineSeenAt, setTimelineSeenAt] = useState(0);
   const [timelineClearedAt, setTimelineClearedAt] = useState(0);
+  // Auto-Voice Guardian: on unless the user switched it off in this browser
+  const [autoVoice, setAutoVoice] = useState(true);
   useEffect(() => {
-    setTimelineSeenAt(readStamp(TIMELINE_SEEN_KEY));
     setTimelineClearedAt(readStamp(TIMELINE_CLEARED_KEY));
+    try {
+      setAutoVoice(localStorage.getItem(AUTO_VOICE_KEY) !== 'off');
+    } catch {
+      // Keep the default
+    }
   }, []);
+  const toggleAutoVoice = () => {
+    const next = !autoVoice;
+    setAutoVoice(next);
+    if (!next) speechService.stopSpeaking();
+    try {
+      localStorage.setItem(AUTO_VOICE_KEY, next ? 'on' : 'off');
+    } catch {
+      // Ignore quota
+    }
+  };
 
-  const markTimelineSeen = () => {
-    const stamp = Date.now();
-    setTimelineSeenAt(stamp);
-    writeStamp(TIMELINE_SEEN_KEY, stamp);
-  };
-  const openTimeline = () => {
-    markTimelineSeen();
-    setIsTimelineOpen(true);
-  };
+  const openTimeline = () => setIsTimelineOpen(true);
   const closeTimeline = React.useCallback(() => setIsTimelineOpen(false), []);
   const clearTimeline = () => {
     const stamp = Date.now();
     setTimelineClearedAt(stamp);
     writeStamp(TIMELINE_CLEARED_KEY, stamp);
-    markTimelineSeen();
   };
   const timelineScans = scans.filter((scan) => scan.timestamp > timelineClearedAt);
-  const unreadAlerts = unreadAlertCount(timelineScans, timelineSeenAt);
+  const unreadAlerts = detectedScamCount(timelineScans);
 
   // A knowledge source pill opens the matching Knowledge Centre article
   const [knowledgeArticleId, setKnowledgeArticleId] = useState<string | null>(null);
@@ -162,6 +169,8 @@ export default function App() {
         onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
         unreadAlerts={unreadAlerts}
         onOpenTimeline={openTimeline}
+        autoVoice={autoVoice}
+        onToggleAutoVoice={toggleAutoVoice}
       />
 
       <GuardianTimeline
@@ -193,6 +202,7 @@ export default function App() {
                 onScanCompleted={addScan}
                 setCurrentTab={setCurrentTab}
                 onOpenSource={openKnowledgeSource}
+                autoVoice={autoVoice}
               />
             )}
 

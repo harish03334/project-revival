@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { BellOff, Check, Copy, RotateCcw, Square, Trash2, X } from 'lucide-react';
+import { AlertTriangle, BellOff, Check, Copy, Square, Trash2, Volume2, X } from 'lucide-react';
 import { Language } from '@/types';
 import { speechService } from '@/services/speechService';
 import {
   ScanRecord,
   buildEcrimeReport,
   relativeTime,
-  riskLevelLabel,
+  verdictLabel,
   voiceAlertText,
+  warningSummary,
 } from '@/services/scanService';
 
 interface GuardianTimelineProps {
@@ -88,7 +89,7 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label={ar ? 'سجل نشاط الحارس والتنبيهات' : 'Guardian Activity & Scam Timeline'}
+        aria-label={ar ? 'تنبيهات الاحتيال وسجل الصوت' : 'Scam Alerts & Voice History'}
         inert={!open}
         className={`fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-gradient-to-b from-[#0B1429] to-[#060B17] border-l border-[#D4AF37]/60 shadow-[-12px_0_40px_rgba(0,0,0,0.6)] flex flex-col transition-transform duration-200 ease-out ${
           open ? 'translate-x-0' : 'translate-x-full'
@@ -97,15 +98,15 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
         <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-[#1C2C48]">
           <div className="min-w-0">
             <h2 className="text-base font-black text-[#F0D98A] leading-snug">
-              {ar ? 'سجل نشاط الحارس والتنبيهات' : 'Guardian Activity & Scam Timeline'}
+              {ar ? 'تنبيهات الاحتيال وسجل الصوت' : 'Scam Alerts & Voice History'}
             </h2>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              {ar ? 'آخر الفحوصات وحالات الاحتيال المرصودة' : 'Your scans and the scams they caught, newest first'}
+              {ar ? 'كل رسالة فحصتها مع شرحها الصوتي، الأحدث أولاً' : 'Every message you scanned, with its voice explanation, newest first'}
             </p>
           </div>
           <button
             onClick={onClose}
-            aria-label={ar ? 'إغلاق السجل' : 'Close timeline'}
+            aria-label={ar ? 'إغلاق التنبيهات' : 'Close alerts'}
             className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#12203A] shrink-0"
           >
             <X className="w-4 h-4" />
@@ -116,7 +117,7 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
           {scans.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center gap-3 px-6">
               <BellOff className="w-8 h-8 text-[#D4AF37]/60" />
-              <p className="text-sm font-bold text-white">{ar ? 'لا يوجد نشاط بعد' : 'No activity yet'}</p>
+              <p className="text-sm font-bold text-white">{ar ? 'لا توجد تنبيهات بعد' : 'No alerts yet'}</p>
               <p className="text-xs text-slate-400 leading-relaxed">
                 {ar
                   ? 'ستظهر هنا كل رسالة تفحصها مع مستوى خطورتها.'
@@ -132,7 +133,7 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className={`px-2.5 py-1 rounded-md text-[11px] font-black ${BADGE[scan.riskLevel]}`}>
-                    {riskLevelLabel(scan.riskLevel, language)} · {scan.riskScore}%
+                    {scan.riskScore}% {verdictLabel(scan.riskLevel, language)}
                   </span>
                   <time
                     dateTime={new Date(scan.timestamp).toISOString()}
@@ -145,19 +146,30 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
                     })}
                   </time>
                 </div>
-                <p dir="auto" className="text-xs text-slate-200 font-mono leading-relaxed line-clamp-2 break-words">
+                <p dir="auto" className="text-xs text-slate-200 font-mono leading-relaxed line-clamp-4 break-words">
                   {scan.userMessage}
                 </p>
+                {warningSummary(scan) && (
+                  <p
+                    data-testid="warning-summary"
+                    className={`flex gap-1.5 text-[11px] leading-relaxed ${
+                      scan.riskLevel === 'Low' ? 'text-slate-400' : 'text-rose-200'
+                    }`}
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                    <span className="line-clamp-3">{warningSummary(scan)}</span>
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => handleReplay(scan)}
                     className="inline-flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-[11px] font-bold bg-[#0E1930] hover:bg-[#16274B] border border-[#D4AF37]/40 text-[#F0D98A] transition-colors"
                   >
-                    {speakingId === scan.id ? <Square className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                    {speakingId === scan.id ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
                     <span>
                       {speakingId === scan.id
-                        ? ar ? 'إيقاف الصوت' : 'Stop Voice Alert'
-                        : ar ? 'إعادة تشغيل الصوت' : 'Replay Voice Alert'}
+                        ? ar ? 'إيقاف الصوت' : 'Stop Voice'
+                        : ar ? 'استمع لصوت الاحتيال' : 'Listen to Scam Voice'}
                     </span>
                   </button>
                   <button
@@ -184,7 +196,7 @@ export const GuardianTimeline: React.FC<GuardianTimelineProps> = ({
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold border border-[#D4AF37] text-[#F0D98A] hover:bg-[#D4AF37]/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
           >
             <Trash2 className="w-4 h-4" />
-            <span>{ar ? 'مسح السجل' : 'Clear Timeline'}</span>
+            <span>{ar ? 'مسح التنبيهات' : 'Clear Notifications'}</span>
           </button>
         </div>
       </aside>

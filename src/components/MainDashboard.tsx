@@ -63,6 +63,7 @@ interface MainDashboardProps {
   onScanCompleted: (scan: ScanRecord) => void;
   setCurrentTab: (tab: NavigationTab) => void;
   onOpenSource: (source: string) => void;
+  autoVoice: boolean;
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
@@ -71,6 +72,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   onScanCompleted,
   setCurrentTab,
   onOpenSource,
+  autoVoice,
 }) => {
   const t = translations[language];
 
@@ -99,7 +101,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
   const statusColor = status === 'safe' ? '#34D399' : status === 'caution' ? '#F59E0B' : '#F43F5E';
   const statusLabel = latestScan
     ? riskLevelLabel(latestScan.riskLevel, language)
-    : language === 'ar' ? 'لا توجد فحوصات بعد' : 'No scans yet';
+    : language === 'ar' ? 'لا تهديدات' : 'No Threats';
   const statusMessage = !latestScan
     ? language === 'ar' ? 'لم يتم رصد أي تهديدات.' : 'No current threats detected.'
     : status === 'safe'
@@ -527,7 +529,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <VerdictCard
             scan={activeScan}
             language={language}
-            autoSpeak={activeScan.id === freshScanId}
+            autoSpeak={autoVoice && activeScan.id === freshScanId}
             onOpenSource={onOpenSource}
             onClose={() => {
               setFreshScanId(null);

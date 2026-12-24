@@ -208,7 +208,8 @@ export async function runScan(message: string, language: Language): Promise<Scan
           : `The n8n workflow answered with error ${response.status}: ${body.slice(0, 300) || '(empty)'}`,
       );
     }
-    return { ...verdict, id: newId(), timestamp: Date.now(), language, engine: 'live' };
+    // The card quotes exactly what was scanned, whatever the workflow echoes back
+    return { ...verdict, userMessage: message, id: newId(), timestamp: Date.now(), language, engine: 'live' };
   } catch (error) {
     const reason =
       error instanceof DOMException && error.name === 'AbortError'
@@ -271,26 +272,70 @@ export function familyAlertUrl(scan: ScanRecord): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/** A scan is read aloud automatically from this scam risk upwards. */
+/** A scan is read aloud automatically from this scam risk upwards, or when rated Medium or High. */
 export const VOICE_ALERT_MIN_RISK = 40;
-export const shouldVoiceAlert = (riskScore: number) => riskScore >= VOICE_ALERT_MIN_RISK;
+export const shouldVoiceAlert = (scan: Pick<ScanVerdict, 'riskScore' | 'riskLevel'>) =>
+  scan.riskScore >= VOICE_ALERT_MIN_RISK || scan.riskLevel !== 'Low';
 
-/** High and Medium risk scans made after the timeline was last opened. */
-export const unreadAlertCount = (scans: ScanRecord[], lastSeenAt: number) =>
-  scans.filter((scan) => scan.riskLevel !== 'Low' && scan.timestamp > lastSeenAt).length;
+/** Number on the bell: every High or Medium risk scan in the alert history. */
+export const detectedScamCount = (scans: ScanRecord[]) =>
+  scans.filter((scan) => scan.riskLevel !== 'Low').length;
 
 export const riskLevelLabel = (level: ScanRiskLevel, language: Language) =>
   language === 'ar'
     ? { High: 'خطورة عالية', Medium: 'خطورة متوسطة', Low: 'خطورة منخفضة' }[level]
     : `${level} Risk`;
 
-/** What the voice alert says, in the language the scan was made in. */
+/** Verdict wording on badges: a Low risk scan reads "Safe". */
+export const verdictLabel = (level: ScanRiskLevel, language: Language) =>
+  level === 'Low' ? (language === 'ar' ? 'آمن' : 'Safe') : riskLevelLabel(level, language);
+
+const SCAM_TYPE: Record<ThreatCategory, { en: string; ar: string }> = {
+  delivery: { en: 'delivery and customs fee scam', ar: 'احتيال رسوم التوصيل والجمارك' },
+  uaepass: { en: 'UAE Pass and government impersonation scam', ar: 'احتيال انتحال الهوية الرقمية والجهات الحكومية' },
+  banking: { en: 'bank impersonation scam', ar: 'احتيال انتحال صفة البنك' },
+  phishing: { en: 'phishing scam', ar: 'احتيال تصيّد' },
+};
+
+/** Scam type named in the voice alert; none for a message that looks safe. */
+export function scamTypeLabel(scan: ScanRecord, language: Language): string | null {
+  if (scan.riskLevel === 'Low') return null;
+  const category = threatCategoryOf(scan);
+  return category ? SCAM_TYPE[category][language === 'ar' ? 'ar' : 'en'] : null;
+}
+
+/** Short warning line for an alert card: the first warning signs, or the reason. */
+export const warningSummary = (scan: ScanRecord) =>
+  scan.warningIndicators.slice(0, 2).join(' · ') || scan.reason;
+
+const sentence = (text: string) => text.trim().replace(/[.!?؟،\s]+$/u, '');
+
+/**
+ * What the voice alert says, in the language the scan was made in:
+ * the risk score and scam type, why it is a scam, then the first safe action.
+ */
 export function voiceAlertText(scan: ScanRecord): string {
-  const opening =
-    scan.language === 'ar'
-      ? `${scan.riskLevel === 'Low' ? 'نتيجة الفحص' : 'تحذير'}. ${riskLevelLabel(scan.riskLevel, 'ar')}. درجة الخطورة ${scan.riskScore} من مئة`
-      : `${scan.riskLevel === 'Low' ? 'Scan result' : 'Warning'}. ${riskLevelLabel(scan.riskLevel, 'en')}. Risk score ${scan.riskScore} out of 100`;
-  return [opening, scan.reason, ...scan.safeActions].filter(Boolean).join('. ');
+  const ar = scan.language === 'ar';
+  const risky = scan.riskLevel !== 'Low';
+  const type = scamTypeLabel(scan, scan.language);
+  const signs = scan.warningIndicators.slice(0, 3).map(sentence).filter(Boolean);
+  const action = scan.safeActions[0];
+  const parts = ar
+    ? [
+        `${risky ? 'تحذير' : 'نتيجة الفحص'}. ${riskLevelLabel(scan.riskLevel, 'ar')}، درجة الخطورة ${scan.riskScore} من مئة`,
+        type && `يبدو هذا ${type}`,
+        scan.reason && (risky ? `سبب اعتباره احتيالاً: ${sentence(scan.reason)}` : sentence(scan.reason)),
+        signs.length > 0 && `علامات التحذير: ${signs.join('، ')}`,
+        action && `ما عليك فعله الآن: ${sentence(action)}`,
+      ]
+    : [
+        `${risky ? 'Warning' : 'Scan result'}. ${riskLevelLabel(scan.riskLevel, 'en')}, risk score ${scan.riskScore} out of 100`,
+        type && `This looks like a ${type}`,
+        scan.reason && (risky ? `Why it is a scam: ${sentence(scan.reason)}` : sentence(scan.reason)),
+        signs.length > 0 && `Warning signs: ${signs.join('; ')}`,
+        action && `What to do now: ${sentence(action)}`,
+      ];
+  return `${parts.filter(Boolean).join('. ')}.`;
 }
 
 const SOURCE_ARTICLES: Array<[string, RegExp]> = [
