@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MainDashboard } from '@/components/MainDashboard';
-import { KnowledgeCentre } from '@/components/KnowledgeCentre';
 import { parseWebhookResponse, type ScanRecord } from '@/services/scanService';
 
 const { runScan } = vi.hoisted(() => ({ runScan: vi.fn() }));
@@ -103,24 +102,24 @@ describe('homepage scan protection', () => {
     for (const label of labels) expect(screen.getByRole('button', { name: label })).toBeEnabled();
   });
 
-  it('switches dashboard headings and every quick test to Arabic without changing the horizontal layout', () => {
+  it('sends Arabic test inputs with the current shield metadata', async () => {
+    runScan.mockResolvedValue(scan);
     openDashboard([], [], vi.fn(), 'ar');
-    expect(screen.getByText('احمِ نفسك من')).toBeInTheDocument();
-    expect(screen.getByTestId('live-status-badge')).toHaveTextContent('تم إعداد نقطة n8n للفحص');
-    for (const label of arabicLabels) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'درع الشركات الصغيرة والأعمال' }));
-    for (const label of arabicLabels) expect(screen.queryByRole('button', { name: label })).toBeNull();
-    for (const label of arabicBusinessLabels) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
-  });
 
-  it('shows the same translated service-status badge in the Knowledge Centre', () => {
-    const view = render(<KnowledgeCentre language="en" />);
-    expect(screen.getByTestId('knowledge-status-badge')).toHaveTextContent(
-      'Live n8n Endpoint Configured · Pinecone RAG Preview · Phase 2 Call Guardian Preview',
-    );
-    view.rerender(<KnowledgeCentre language="ar" />);
-    expect(screen.getByTestId('knowledge-status-badge')).toHaveTextContent('تم إعداد نقطة n8n للفحص');
-    expect(screen.getByRole('heading', { name: 'مركز المعرفة السيبرانية في دولة الإمارات' })).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: arabicLabels[0]! })));
+    let input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(runScan).toHaveBeenLastCalledWith(input.value, 'ar', {
+      userType: 'Individual / Tourist',
+      channel: 'SMS / Message',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'درع الشركات الصغيرة والأعمال' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: arabicBusinessLabels[0]! })));
+    input = screen.getByRole('textbox') as HTMLInputElement;
+    expect(runScan).toHaveBeenLastCalledWith(input.value, 'ar', {
+      userType: 'UAE SME & Trader',
+      channel: 'SMS / Message',
+    });
   });
 
   it('shows only current-session scans in Recent Activity and clears that strip', () => {

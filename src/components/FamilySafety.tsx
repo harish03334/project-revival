@@ -80,7 +80,7 @@ export const FamilySafety: React.FC<FamilySafetyProps> = ({ language }) => {
       {/* Recommended Protocols Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Protocol 1: Family Safe Word */}
-        <div className="p-5 rounded-2xl bg-[#091122] border border-[#192A48] space-y-2.5 shadow-lg">
+        <div className="p-4 sm:p-6 rounded-2xl bg-[#091122] border border-[#192A48] space-y-2.5 shadow-lg">
           <div className="flex items-center gap-2 text-white font-bold text-sm">
             <KeyRound className="w-4 h-4 text-[#D4AF37]" />
             <h4>Establish a Family "Safe Word"</h4>
@@ -91,7 +91,7 @@ export const FamilySafety: React.FC<FamilySafetyProps> = ({ language }) => {
         </div>
 
         {/* Protocol 2: Elderly Parent Banking Guardrails */}
-        <div className="p-5 rounded-2xl bg-[#091122] border border-[#192A48] space-y-2.5 shadow-lg">
+        <div className="p-4 sm:p-6 rounded-2xl bg-[#091122] border border-[#192A48] space-y-2.5 shadow-lg">
           <div className="flex items-center gap-2 text-white font-bold text-sm">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <h4>Senior Resident Banking Guardrails</h4>

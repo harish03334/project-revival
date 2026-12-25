@@ -1,8 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MainDashboard } from '@/components/MainDashboard';
 import { speechService } from '@/services/speechService';
-import { parseWebhookResponse, type ScanRecord } from '@/services/scanService';
+import { parseWebhookResponse, type ScanRecord, type VoiceLanguage } from '@/services/scanService';
 
 const { runScan } = vi.hoisted(() => ({ runScan: vi.fn() }));
 vi.mock('@/services/scanService', async (original) => ({
@@ -21,6 +22,23 @@ const source = parseWebhookResponse({
   warning_indicators: ['Urgent payment request'],
   safe_actions: ['Do not click the link.'],
 }, 'test');
+
+const DashboardHarness = () => {
+  const [voiceShieldLanguage, setVoiceShieldLanguage] = useState<VoiceLanguage | null>(null);
+  return (
+    <MainDashboard
+      language="en"
+      voiceShieldLanguage={voiceShieldLanguage}
+      onVoiceShieldLanguageChange={setVoiceShieldLanguage}
+      scans={[]}
+      recentSessionScans={[]}
+      onScanCompleted={vi.fn()}
+      setCurrentTab={vi.fn()}
+      onOpenSource={vi.fn()}
+      onClearHistory={vi.fn()}
+    />
+  );
+};
 
 describe('Expat Voice Shield selection', () => {
   it('uses the selected translated voice for subsequent scans, including a safe result', async () => {
@@ -46,19 +64,7 @@ describe('Expat Voice Shield selection', () => {
     });
     vi.spyOn(speechService, 'stopSpeaking').mockImplementation(() => {});
 
-    render(
-      <MainDashboard
-        language="en"
-        voiceShieldLanguage={null}
-        onVoiceShieldLanguageChange={vi.fn()}
-        scans={[]}
-        recentSessionScans={[]}
-        onScanCompleted={vi.fn()}
-        setCurrentTab={vi.fn()}
-        onOpenSource={vi.fn()}
-        onClearHistory={vi.fn()}
-      />,
-    );
+    render(<DashboardHarness />);
 
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Fake Emirates Post Fee' })));
     await screen.findByTestId('verdict-card');

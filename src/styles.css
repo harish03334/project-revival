@@ -233,7 +233,7 @@
 .animate-breath { animation: subtle-breath 4s ease-in-out infinite; }
 
 /* Refined, consistent 8px corners for app surfaces and controls. */
-.kural-app-shell :is(
+:is(.kural-app-shell, [data-radix-portal], [data-radix-popper-content-wrapper]) :is(
   button,
   input,
   textarea,

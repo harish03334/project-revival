@@ -52,7 +52,7 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
   {
     id: 'fraud_notification',
     name: 'UAE Live Scam Alert Broadcast',
-    phase: 'Phase 2',
+    readiness: 'preview',
     status: 'not_connected',
     description: 'Push notification service for newly detected phishing SMS campaigns across UAE networks.',
     technicalNote: 'Notification integration is planned; no live alert feed is connected.',

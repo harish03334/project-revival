@@ -97,9 +97,6 @@ export const KnowledgeCentre: React.FC<KnowledgeCentreProps> = ({ language, init
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
             <span>{t.knowledge.officialReporting}</span>
           </h3>
-          <span className="text-[11px] text-emerald-400 font-mono font-bold">
-            {language === 'ar' ? 'معتمد رسمياً بالإمارات' : 'Verified UAE Channels'}
-          </span>
         </div>
         <p className="text-xs text-slate-400 mb-4">
           {t.knowledge.officialDisclaimer}

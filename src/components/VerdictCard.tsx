@@ -148,7 +148,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({
       className={`rounded-3xl bg-gradient-to-br from-[#0B1429] via-[#081022] to-[#060B17] border ${style.ring} shadow-2xl overflow-hidden`}
     >
       <div className="h-1 bg-gradient-to-r from-[#D4AF37]/20 via-[#D4AF37] to-[#D4AF37]/20" />
-      <div className="p-5 sm:p-6 space-y-5">
+      <div className="p-4 sm:p-6 space-y-5">
         {/* Title */}
         <div className="flex items-start justify-between gap-3">
           <h3 className="flex items-center gap-2 text-base sm:text-lg font-black text-[#F0D98A] leading-snug">
