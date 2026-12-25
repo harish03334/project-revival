@@ -168,6 +168,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
+        {/* Quick Emergency Actions */}
+        <div className="rounded-2xl bg-[#091224] border border-[#D4AF37]/40 p-3.5 shadow-md">
+          <h4 className="text-[11px] font-bold uppercase tracking-wide text-[#F0D98A] mb-2.5">
+            {language === 'ar' ? 'إجراءات الطوارئ السريعة' : 'Quick Emergency Actions'}
+          </h4>
+          <div className="space-y-2 text-[11px]">
+            <a
+              href="tel:999"
+              aria-label={language === 'ar' ? 'اتصل بالطوارئ على 999' : 'Call emergency services at 999'}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/25 px-2.5 py-2 text-slate-200 hover:bg-[#D4AF37]/10"
+            >
+              <span className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-rose-300" />{language === 'ar' ? 'الطوارئ' : 'Emergency'}</span>
+              <span dir="ltr" className="font-mono font-bold">999</span>
+            </a>
+            <a
+              href="tel:901"
+              aria-label={language === 'ar' ? 'اتصل بشرطة دبي على 901' : 'Call Dubai Police eCrime at 901'}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/25 px-2.5 py-2 text-slate-200 hover:bg-[#D4AF37]/10"
+            >
+              <span className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-[#D4AF37]" />{language === 'ar' ? 'جرائم شرطة دبي الإلكترونية' : 'Dubai Police eCrime'}</span>
+              <span dir="ltr" className="font-mono font-bold">901</span>
+            </a>
+            <a
+              href="tel:8002626"
+              aria-label={language === 'ar' ? 'اتصل بأمان أبوظبي على 800 2626' : 'Call Abu Dhabi Aman at 800 2626'}
+              className="flex items-center justify-between gap-2 rounded-lg border border-[#D4AF37]/25 px-2.5 py-2 text-slate-200 hover:bg-[#D4AF37]/10"
+            >
+              <span className="flex items-center gap-2"><Phone className="w-3.5 h-3.5 text-emerald-300" />{language === 'ar' ? 'أمان أبوظبي' : 'Abu Dhabi Aman'}</span>
+              <span dir="ltr" className="font-mono font-bold">800 2626</span>
+            </a>
+          </div>
+        </div>
+
         {/* Card 3: Stay Safe. Stay Secure. (Matching Image 1) */}
         <div className="rounded-2xl bg-gradient-to-br from-[#091326] via-[#070D1B] to-[#040812] border border-[#192A48] p-3.5 text-center overflow-hidden relative shadow-md">
           <div className="flex items-center justify-between text-left rtl:text-right mb-2">
