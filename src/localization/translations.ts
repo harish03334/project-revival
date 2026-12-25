@@ -41,6 +41,7 @@ export const translations = {
     hero: {
       title: 'Protect Yourself from UAE Cyber Scams & Fraud',
       subtitle: 'Analyze suspicious phone calls, SMS delivery alerts, fake bank notices, and fraudulent job offers instantly with voice or text.',
+      protectionBadge: 'Instant Voice & AI Protection Against SMS, QR & Phone Scams Across the UAE',
       statusBadge: 'Live n8n Endpoint Configured · Pinecone RAG Preview · Phase 2 Call Guardian Preview',
       privacyNotice: 'Scanned messages sent for a live check · No passwords requested · History stays in this browser',
       startListening: 'Start Voice Analysis',
@@ -174,6 +175,7 @@ export const translations = {
     hero: {
       title: 'احمِ نفسك من عمليات الاحتيال السيبراني في الإمارات',
       subtitle: 'حلل المكالمات الهاتفية المشبوهة، ورسائل البريد التوصيل المزيفة، والإشعارات المصرفية، وعروض العمل الوهمية فورياً عبر الصوت أو النص.',
+      protectionBadge: 'حماية فورية بالصوت والذكاء الاصطناعي من احتيال الرسائل ورموز QR والمكالمات في الإمارات',
       statusBadge: 'تم إعداد نقطة n8n للفحص · معاينة Pinecone RAG · معاينة حارس المكالمات للمرحلة الثانية',
       privacyNotice: 'تُرسل الرسائل للفحص المباشر · لا نطلب كلمات المرور · يبقى السجل في هذا المتصفح',
       startListening: 'بدء التحليل الصوتي',

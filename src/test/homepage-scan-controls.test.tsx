@@ -15,8 +15,8 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
 
-const labels = ['Fake Emirates Post Fee', 'Fake UAE Pass Alert', 'Fake Dubai Police Fine', 'Simulate Phone Call (Phase 2 Call Guardian)', 'Safe Bank Notification'];
-const arabicLabels = ['رسوم بريد الإمارات المزيفة', 'تنبيه UAE PASS المزيف', 'غرامة شرطة دبي المزيفة', 'محاكاة مكالمة هاتفية (حارس المكالمات - المرحلة 2)', 'إشعار بنكي آمن'];
+const labels = ['Fake Emirates Post Fee', 'Fake UAE Pass Alert', 'Fake Dubai Police Fine', 'Simulate Phone Call', 'Safe Bank Notification'];
+const arabicLabels = ['رسوم بريد الإمارات المزيفة', 'تنبيه UAE PASS المزيف', 'غرامة شرطة دبي المزيفة', 'محاكاة مكالمة هاتفية', 'إشعار بنكي آمن'];
 const businessLabels = ['Fake DED Trade License Renewal', 'Fake FTA VAT Penalty Link', 'Supplier IBAN Change Fraud (BEC)'];
 const arabicBusinessLabels = ['تجديد الرخصة التجارية المزيف', 'رابط غرامة ضريبة القيمة المضافة المزيف', 'احتيال تغيير آيبان المورّد'];
 const scan: ScanRecord = {
