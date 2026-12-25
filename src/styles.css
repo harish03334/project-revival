@@ -232,9 +232,22 @@
 .animate-radar { animation: radar-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
 .animate-breath { animation: subtle-breath 4s ease-in-out infinite; }
 
-/* Preserve the selected sharp rectangular treatment throughout the app. */
-.kural-app-shell,
-.kural-app-shell * {
-  border-radius: 0 !important;
+/* Refined, consistent 8px corners for app surfaces and controls. */
+.kural-app-shell :is(
+  button,
+  input,
+  textarea,
+  select,
+  [role="button"],
+  [class~="rounded-none"],
+  [class~="rounded-sm"],
+  [class~="rounded-md"],
+  [class~="rounded-lg"],
+  [class~="rounded-xl"],
+  [class~="rounded-2xl"],
+  [class~="rounded-3xl"],
+  [class*="rounded-full"][class*="border"]
+) {
+  border-radius: 8px !important;
 }
 

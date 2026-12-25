@@ -134,7 +134,7 @@ Notice: ${assessment.disclaimer}
 
   return (
     <div
-      className={`rounded-2xl bg-[#091122] border ${riskConfig.cardBorder} p-5 sm:p-7 shadow-2xl transition-all`}
+      className={`rounded-2xl bg-[#091122] border ${riskConfig.cardBorder} p-4 sm:p-6 shadow-2xl transition-all`}
     >
       {/* Top Bar: Risk Level & Action Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#1A2844]">

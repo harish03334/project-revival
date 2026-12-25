@@ -7,6 +7,7 @@ import {
   detectedScamCount,
   voiceAlertText,
   threatCategoryOf,
+  verdictLabel,
   runScan,
   domainXray,
   sanitizeScanMessage,
@@ -42,6 +43,15 @@ describe('scam-check answer', () => {
 
   it('reads an array-wrapped object', () => {
     expect(parseWebhookResponse([answer], 'x').riskScore).toBe(95);
+  });
+});
+
+describe('translated verdict labels', () => {
+  it('shows risk and safe labels in both supported interface languages', () => {
+    expect(verdictLabel('High', 'en')).toBe('High Risk');
+    expect(verdictLabel('Low', 'en')).toBe('Safe');
+    expect(verdictLabel('High', 'ar')).toBe('خطورة عالية');
+    expect(verdictLabel('Low', 'ar')).toBe('آمن');
   });
 });
 

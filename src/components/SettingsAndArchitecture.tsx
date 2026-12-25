@@ -89,7 +89,7 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
           </div>
           <div className="p-3.5 rounded-xl bg-[#060B16] border border-[#16243E]">
             <span className="font-bold text-emerald-400 block mb-1">
-              {language === 'ar' ? '2. المعالجة المحلية فقط' : '2. Local-Only Processing'}
+              {language === 'ar' ? '2. مشاركة خارجية محدودة' : '2. Limited External Sharing'}
             </span>
             <p className="text-slate-400 leading-relaxed">{t.settings.privacy2}</p>
           </div>
@@ -137,7 +137,7 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
         </div>
       </div>
 
-      {/* Hybrid Architecture Matrix (Phase 1 vs Phase 2) */}
+      {/* Active scan path and preview integrations */}
       <div className="rounded-2xl bg-[#091122] border border-[#1C2C48] p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-white font-bold text-base font-mono">
@@ -150,70 +150,70 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Phase 1 Box */}
+          {/* Live scan endpoint and local fallback */}
           <div className="p-4 rounded-xl bg-[#060B16] border border-emerald-500/30">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider font-mono">
-                Phase 1 (Active Now)
+                {language === 'ar' ? 'الفحص المباشر والاحتياطي المحلي' : 'Live Scan + Local Fallback'}
               </span>
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
             </div>
             <h4 className="text-sm font-bold text-white mb-2">
               {language === 'ar'
-                ? 'محرك القواعد الاستدلالية المحلية والخصوصية التامة'
-                : 'Deterministic Local Safety Engine'}
+                ? 'نقطة فحص n8n مع قواعد مدمجة عند تعذر الاتصال'
+                : 'Configured n8n Scan Endpoint with Built-in Fallback'}
             </h4>
             <ul className="space-y-1.5 text-xs text-slate-300">
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Zero external API keys required.</span>
+                <span>{language === 'ar' ? 'تُرسل الرسائل إلى نقطة الفحص للحصول على نتيجة مباشرة.' : 'Scanned messages are sent to the endpoint for a live verdict.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Deterministic UAE threat pattern matching.</span>
+                <span>{language === 'ar' ? 'تُستخدم القواعد المدمجة فقط عند فشل طلب الشبكة.' : 'Built-in rules are used only when the network request fails.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Browser native Web Speech STT and Synthesis.</span>
+                <span>{language === 'ar' ? 'التعرّف على الصوت وتشغيله يعتمدان على المتصفح.' : 'Browser-native speech recognition and synthesis.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <CheckCircle className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Local police-ready report draft generator.</span>
+                <span>{language === 'ar' ? 'تُجهّز مسودات البلاغات للمراجعة والتقديم اليدوي.' : 'Incident-report drafts are prepared for manual review and filing.'}</span>
               </li>
             </ul>
           </div>
 
-          {/* Phase 2 Box */}
+          {/* Preview integrations */}
           <div className="p-4 rounded-xl bg-[#060B16] border border-[#16233B]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider font-mono">
-                Phase 2 (Architecture Ready)
+                {language === 'ar' ? 'تكاملات للمعاينة' : 'Preview Integrations'}
               </span>
               <span className="text-[10px] font-mono text-[#D4AF37] bg-[#D4AF37]/10 px-1.5 py-0.5 rounded border border-[#D4AF37]/30">
-                Not Connected
+                {language === 'ar' ? 'معاينة' : 'Preview'}
               </span>
             </div>
             <h4 className="text-sm font-bold text-slate-300 mb-2">
               {language === 'ar'
-                ? 'الذكاء الاصطناعي السحابي والاسترجاع المتجهي'
-                : 'Cloud AI & Semantic Vector Intelligence'}
+                ? 'Pinecone RAG وحارس المكالمات'
+                : 'Pinecone RAG & Call Guardian'}
             </h4>
             <ul className="space-y-1.5 text-xs text-slate-400">
               <li className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-                <span>Gemini 2.5 Flash for nuanced multi-lingual scam reasoning.</span>
+                <span>{language === 'ar' ? 'Pinecone RAG وحارس المكالمات غير متصلين حالياً.' : 'Pinecone RAG and Call Guardian are not connected yet.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-                <span>Pinecone vector database for live UAE fraud telemetry.</span>
+                <span>{language === 'ar' ? 'تحليلات الذكاء الاصطناعي السحابية غير مفعّلة.' : 'Cloud AI analysis is not enabled.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-                <span>Cloud neural Khaleeji Arabic voice models.</span>
+                <span>{language === 'ar' ? 'نماذج الصوت السحابية غير مفعّلة.' : 'Cloud voice models are not enabled.'}</span>
               </li>
               <li className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-                <span>Direct digital submission to police eCrime portals.</span>
+                <span>{language === 'ar' ? 'الإرسال المباشر إلى بوابات eCrime غير متاح.' : 'Direct eCrime portal submission is not connected.'}</span>
               </li>
             </ul>
           </div>
@@ -235,10 +235,10 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-[#182640] text-slate-400 font-mono">
-                <th className="py-2.5 px-3 font-semibold">Service Name</th>
-                <th className="py-2.5 px-3 font-semibold">Phase</th>
-                <th className="py-2.5 px-3 font-semibold">Connectivity Status</th>
-                <th className="py-2.5 px-3 font-semibold hidden md:table-cell">Technical Detail</th>
+                <th className="py-2.5 px-3 font-semibold">{language === 'ar' ? 'الخدمة' : 'Service Name'}</th>
+                <th className="py-2.5 px-3 font-semibold">{language === 'ar' ? 'الجاهزية' : 'Readiness'}</th>
+                <th className="py-2.5 px-3 font-semibold">{language === 'ar' ? 'حالة الاتصال' : 'Connectivity Status'}</th>
+                <th className="py-2.5 px-3 font-semibold hidden md:table-cell">{language === 'ar' ? 'تفاصيل تقنية' : 'Technical Detail'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#142036]">
@@ -255,12 +255,14 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
                   <td className="py-3 px-3">
                     <span
                       className={`font-mono text-[11px] font-bold ${
-                        service.phase === 'Phase 1'
+                        service.readiness === 'available'
                           ? 'text-emerald-400'
                           : 'text-slate-400'
                       }`}
                     >
-                      {service.phase}
+                      {service.readiness === 'available'
+                        ? language === 'ar' ? 'متاح' : 'Available'
+                        : language === 'ar' ? 'معاينة' : 'Preview'}
                     </span>
                   </td>
                   <td className="py-3 px-3">
@@ -277,7 +279,7 @@ export const SettingsAndArchitecture: React.FC<SettingsAndArchitectureProps> = (
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-[#111A2D] text-slate-400 border border-[#1F2F4D]">
                         <span className="w-1.5 h-1.5 rounded-full bg-slate-500" />
-                        <span>Not Connected (Phase 2)</span>
+                        <span>{language === 'ar' ? 'غير متصل · معاينة' : 'Not connected · Preview'}</span>
                       </span>
                     )}
                   </td>

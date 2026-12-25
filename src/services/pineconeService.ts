@@ -1,7 +1,7 @@
 /**
- * Pinecone Vector Retrieval Service Interface (Phase 2 Roadmap)
+ * Pinecone Vector Retrieval Service interface for a future integration.
  *
- * IMPORTANT: This service is explicitly NOT CONNECTED in Phase 1.
+ * This service is not connected.
  * Local threat definitions are stored in memory/local bundle.
  * No vector databases or external embeddings are called.
  */
@@ -32,17 +32,16 @@ export class PineconeService {
       status: 'not_connected',
       phase: 'Phase 2',
       targetIndex: this.targetIndex,
-      reason: 'Phase 1 relies on locally bundled UAE cyber-threat knowledge and rules. Pinecone RAG semantic search is reserved for Phase 2.',
+      reason: 'Pinecone RAG is not connected; the live scan request uses the configured n8n endpoint.',
     };
   }
 
   /**
-   * Stub for Phase 2 implementation.
-   * Throws explicit error if invoked in Phase 1 to prevent false impressions.
+   * Throws an explicit error until the Pinecone integration is connected.
    */
   public async querySimilarScams(_payload: PineconeQueryPayload): Promise<never> {
     throw new Error(
-      'Pinecone Vector Retrieval Service is not connected in Phase 1. Bundled local rules are active.'
+      'Pinecone Vector Retrieval is not connected. The scan flow uses the configured n8n endpoint and built-in rules as a network fallback.'
     );
   }
 }

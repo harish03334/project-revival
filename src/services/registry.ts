@@ -4,7 +4,7 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
   {
     id: 'local_rule_engine',
     name: 'UAE Heuristic Rule Engine',
-    phase: 'Phase 1',
+    readiness: 'available',
     status: 'active',
     description: 'Deterministic regex & pattern matcher for OTP theft, bank spoofing, delivery scams, and police impersonation.',
     technicalNote: 'Runs 100% in-browser. Zero network egress. Deterministic execution.',
@@ -12,7 +12,7 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
   {
     id: 'browser_speech',
     name: 'Browser Web Speech API (STT & TTS)',
-    phase: 'Phase 1',
+    readiness: 'available',
     status: 'fallback_ready',
     description: 'Client-side speech-to-text and text-to-speech utilizing the device native browser engines.',
     technicalNote: 'Native browser interface. If unsupported, graceful fallback to text input is enforced.',
@@ -20,23 +20,23 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
   {
     id: 'gemini_ai',
     name: 'Gemini AI Multimodal Intelligence',
-    phase: 'Phase 2',
+    readiness: 'preview',
     status: 'not_connected',
     description: 'Deep semantic reasoning, intent classification, and multi-dialect Arabic/English nuance detection.',
-    technicalNote: 'Architecture ready in src/services/geminiService.ts. Deliberately not connected in Phase 1.',
+    technicalNote: 'Integration is listed for preview; no Gemini API call is connected.',
   },
   {
     id: 'pinecone_rag',
     name: 'Pinecone Vector Retrieval (RAG)',
-    phase: 'Phase 2',
+    readiness: 'preview',
     status: 'not_connected',
     description: 'Vectorized vector index containing historical UAE cyber-crime patterns and live scam database.',
-    technicalNote: 'Architecture ready in src/services/pineconeService.ts. Deliberately not connected in Phase 1.',
+    technicalNote: 'Integration is listed for preview; no Pinecone vector query is connected.',
   },
   {
     id: 'cloud_voice',
     name: 'High-Fidelity Cloud Neural TTS / STT',
-    phase: 'Phase 2',
+    readiness: 'preview',
     status: 'not_connected',
     description: 'Cloud speech synthesis with authentic Emirati/Khaleeji Arabic accent and dialect understanding.',
     technicalNote: 'Planned cloud voice microservice for enhanced Khaleeji Arabic phonetics.',
@@ -44,10 +44,10 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
   {
     id: 'police_incident_export',
     name: 'eCrime UAE Direct Filing Gateway',
-    phase: 'Phase 2',
+    readiness: 'preview',
     status: 'not_connected',
     description: 'Automated digital reporting dispatch to Dubai Police eCrime and Abu Dhabi Aman portals.',
-    technicalNote: 'Local manual copy template is active in Phase 1; automated dispatch API pending Phase 2.',
+    technicalNote: 'Manual report preparation is available; automated portal submission is not connected.',
   },
   {
     id: 'fraud_notification',
@@ -55,6 +55,6 @@ export const SYSTEM_SERVICES: ServiceStatus[] = [
     phase: 'Phase 2',
     status: 'not_connected',
     description: 'Push notification service for newly detected phishing SMS campaigns across UAE networks.',
-    technicalNote: 'Notification service stub defined; active feed planned for Phase 2 rollout.',
+    technicalNote: 'Notification integration is planned; no live alert feed is connected.',
   },
 ];

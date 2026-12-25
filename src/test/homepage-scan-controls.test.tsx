@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MainDashboard } from '@/components/MainDashboard';
+import { KnowledgeCentre } from '@/components/KnowledgeCentre';
 import { parseWebhookResponse, type ScanRecord } from '@/services/scanService';
 
 const { runScan } = vi.hoisted(() => ({ runScan: vi.fn() }));
@@ -16,13 +17,15 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() });
 
 const labels = ['Fake Emirates Post Fee', 'Fake UAE Pass Alert', 'Fake Dubai Police Fine', 'Simulate Phone Call (Phase 2 Call Guardian)', 'Safe Bank Notification'];
+const arabicLabels = ['رسوم بريد الإمارات المزيفة', 'تنبيه UAE PASS المزيف', 'غرامة شرطة دبي المزيفة', 'محاكاة مكالمة هاتفية (حارس المكالمات - المرحلة 2)', 'إشعار بنكي آمن'];
 const businessLabels = ['Fake DED Trade License Renewal', 'Fake FTA VAT Penalty Link', 'Supplier IBAN Change Fraud (BEC)'];
+const arabicBusinessLabels = ['تجديد الرخصة التجارية المزيف', 'رابط غرامة ضريبة القيمة المضافة المزيف', 'احتيال تغيير آيبان المورّد'];
 const scan: ScanRecord = {
   ...parseWebhookResponse({ risk_score: 95, risk_level: 'High' }, 'test'),
   id: 'new-scan', timestamp: 1, language: 'en', engine: 'live',
 };
-function openDashboard(scans: ScanRecord[] = [], recentSessionScans: ScanRecord[] = [], onClearHistory: () => void = vi.fn()) {
-  return render(<MainDashboard language="en" scans={scans} recentSessionScans={recentSessionScans} onScanCompleted={vi.fn()} setCurrentTab={vi.fn()} onOpenSource={vi.fn()} onClearHistory={onClearHistory} />);
+function openDashboard(scans: ScanRecord[] = [], recentSessionScans: ScanRecord[] = [], onClearHistory: () => void = vi.fn(), language: 'en' | 'ar' = 'en') {
+  return render(<MainDashboard language={language} voiceShieldLanguage={null} onVoiceShieldLanguageChange={vi.fn()} scans={scans} recentSessionScans={recentSessionScans} onScanCompleted={vi.fn()} setCurrentTab={vi.fn()} onOpenSource={vi.fn()} onClearHistory={onClearHistory} />);
 }
 
 describe('homepage scan protection', () => {
@@ -98,6 +101,26 @@ describe('homepage scan protection', () => {
     expect(runScan).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Individual / Tourist Shield' }));
     for (const label of labels) expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  });
+
+  it('switches dashboard headings and every quick test to Arabic without changing the horizontal layout', () => {
+    openDashboard([], [], vi.fn(), 'ar');
+    expect(screen.getByText('احمِ نفسك من')).toBeInTheDocument();
+    expect(screen.getByTestId('live-status-badge')).toHaveTextContent('تم إعداد نقطة n8n للفحص');
+    for (const label of arabicLabels) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'درع الشركات الصغيرة والأعمال' }));
+    for (const label of arabicLabels) expect(screen.queryByRole('button', { name: label })).toBeNull();
+    for (const label of arabicBusinessLabels) expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+  });
+
+  it('shows the same translated service-status badge in the Knowledge Centre', () => {
+    const view = render(<KnowledgeCentre language="en" />);
+    expect(screen.getByTestId('knowledge-status-badge')).toHaveTextContent(
+      'Live n8n Endpoint Configured · Pinecone RAG Preview · Phase 2 Call Guardian Preview',
+    );
+    view.rerender(<KnowledgeCentre language="ar" />);
+    expect(screen.getByTestId('knowledge-status-badge')).toHaveTextContent('تم إعداد نقطة n8n للفحص');
+    expect(screen.getByRole('heading', { name: 'مركز المعرفة السيبرانية في دولة الإمارات' })).toBeInTheDocument();
   });
 
   it('shows only current-session scans in Recent Activity and clears that strip', () => {

@@ -26,7 +26,6 @@ import {
   buildEcrimeReport,
   familyAlertUrl,
   knowledgeArticleForSource,
-  shouldVoiceAlert,
   domainXray,
   VOICE_LANGUAGES,
   type VoiceLanguage,
@@ -37,8 +36,10 @@ import {
 interface VerdictCardProps {
   scan: ScanRecord;
   language: Language;
+  preferredVoiceLanguage?: VoiceLanguage | null;
+  onVoiceLanguageChange?: (language: VoiceLanguage) => void;
   onClose?: () => void;
-  /** Read the verdict aloud by itself when the scan is risky enough */
+  /** Read a newly completed scan aloud. */
   autoSpeak?: boolean;
   onOpenSource?: (source: string) => void;
 }
@@ -64,14 +65,23 @@ const LEVEL_STYLE = {
   },
 } as const;
 
-export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClose, autoSpeak = false, onOpenSource }) => {
+export const VerdictCard: React.FC<VerdictCardProps> = ({
+  scan,
+  language,
+  preferredVoiceLanguage,
+  onVoiceLanguageChange,
+  onClose,
+  autoSpeak = false,
+  onOpenSource,
+}) => {
   const ar = language === 'ar';
   const style = LEVEL_STYLE[scan.riskLevel];
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [copied, setCopied] = useState(false);
   // Language the warning is spoken in; starts as the language of the scan
-  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>(scan.language);
+  const [localVoiceLanguage, setLocalVoiceLanguage] = useState<VoiceLanguage>(scan.language);
+  const voiceLanguage = preferredVoiceLanguage ?? localVoiceLanguage;
   const [voiceFallbackActive, setVoiceFallbackActive] = useState(false);
   const xray = domainXray(scan.userMessage);
 
@@ -80,18 +90,21 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
     setShowReport(false);
     setCopied(false);
     setIsSpeaking(false);
-    setVoiceLanguage(scan.language);
     setVoiceFallbackActive(false);
-    if (autoSpeak && shouldVoiceAlert(scan)) {
-      speechService.speak(
-        voiceAlertText(scan),
-        scan.language,
+    const scanVoiceLanguage = preferredVoiceLanguage ?? scan.language;
+    if (!preferredVoiceLanguage) setLocalVoiceLanguage(scan.language);
+    if (autoSpeak) {
+      const playbackLanguage = speechService.resolveVoiceLanguage(scanVoiceLanguage);
+      const started = speechService.speak(
+        voiceAlertText(scan, playbackLanguage),
+        playbackLanguage,
         () => setIsSpeaking(true),
         () => setIsSpeaking(false),
       );
+      setVoiceFallbackActive(started && playbackLanguage !== scanVoiceLanguage);
     }
     return () => speechService.stopSpeaking();
-    // Only a new scan restarts the alert
+    // A new scan is read in the currently selected Expat Voice Shield language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scan.id]);
 
@@ -391,7 +404,8 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
                 type="button"
                 aria-pressed={voiceLanguage === option.code}
                 onClick={() => {
-                  setVoiceLanguage(option.code);
+                  setLocalVoiceLanguage(option.code);
+                  onVoiceLanguageChange?.(option.code);
                   speakIn(option.code);
                 }}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${
@@ -408,7 +422,7 @@ export const VerdictCard: React.FC<VerdictCardProps> = ({ scan, language, onClos
             {voiceFallbackActive ? (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 font-bold text-emerald-300">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Voice Alert Active
+                {ar ? 'التنبيه الصوتي نشط' : 'Voice Alert Active'}
               </span>
             ) : ar
               ? 'اختر لغة لسماع التحذير والخطوات الآمنة بها.'

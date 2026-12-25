@@ -28,7 +28,7 @@ export class NotificationService {
   }
 
   public async subscribeToAlerts(_contactInfo: string): Promise<never> {
-    throw new Error('Notification subscription service is not active in Phase 1.');
+    throw new Error('Notification subscriptions are not connected yet.');
   }
 }
 

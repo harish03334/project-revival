@@ -124,7 +124,7 @@ export const ScamChecker: React.FC<ScamCheckerProps> = ({
       )}
 
       {/* Main Inspection Workshop */}
-      <div className="rounded-2xl bg-[#091122] border border-[#1C2C48] p-5 sm:p-7 shadow-xl space-y-5">
+      <div className="rounded-2xl bg-[#091122] border border-[#1C2C48] p-4 sm:p-6 shadow-xl space-y-5">
         {/* Input Format Selector Tabs */}
         <div>
           <label className="block text-[11px] font-mono font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -335,7 +335,7 @@ export const ScamChecker: React.FC<ScamCheckerProps> = ({
 
       {/* Session History List */}
       {sessionAssessments.length > 0 && (
-        <div className="rounded-2xl bg-[#091122] border border-[#1A2844] p-5 sm:p-6 shadow-lg">
+        <div className="rounded-2xl bg-[#091122] border border-[#1A2844] p-4 sm:p-6 shadow-lg">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs sm:text-sm font-bold text-white font-mono uppercase tracking-wider">
               {t.history.title}

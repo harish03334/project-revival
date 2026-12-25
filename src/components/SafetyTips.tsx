@@ -87,7 +87,7 @@ export const SafetyTips: React.FC<SafetyTipsProps> = ({ language }) => {
             >
               <button
                 onClick={() => setOpenCardIndex(isOpen ? null : idx)}
-                className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 focus:outline-none"
+                className="w-full p-4 sm:p-6 text-left flex items-center justify-between gap-4 focus:outline-none"
               >
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-white tracking-tight">

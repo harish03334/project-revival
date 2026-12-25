@@ -1,7 +1,7 @@
 /**
- * Gemini AI Service Interface (Phase 2 Roadmap)
+ * Gemini AI service interface for a future integration.
  *
- * IMPORTANT: This service is explicitly NOT CONNECTED in Phase 1.
+ * This service is not connected.
  * Local deterministic rules handle cyber-threat analysis.
  * No API keys or external AI calls are executed.
  */
@@ -32,17 +32,16 @@ export class GeminiService {
       status: 'not_connected',
       phase: 'Phase 2',
       targetModel: this.targetModel,
-      reason: 'Phase 1 development strategy prioritizes 100% local, deterministic, privacy-preserving rule evaluations without external API keys or cloud dependencies.',
+      reason: 'The current scan flow uses the configured knowledge-check endpoint and built-in rules; Gemini is not connected.',
     };
   }
 
   /**
-   * Stub for Phase 2 implementation.
-   * Throws explicit error if invoked in Phase 1 to prevent false impressions.
+   * Throws an explicit error until the Gemini integration is connected.
    */
   public async analyzeWithAI(_payload: GeminiAnalysisPayload): Promise<never> {
     throw new Error(
-      'Gemini AI Service is not connected in Phase 1. The application operates using the local deterministic rule engine.'
+      'Gemini AI is not connected. The scan flow uses the configured knowledge-check endpoint and built-in rules as a network fallback.'
     );
   }
 }

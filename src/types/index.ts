@@ -48,7 +48,7 @@ export interface AssessmentResult {
   additionalInfoNeeded: string[];
   uaeContextNote: string;
   engineVersion: string;
-  isAiGenerated: boolean; // Always false in Phase 1
+  isAiGenerated: boolean; // False for built-in local assessments
   disclaimer: string;
 }
 
@@ -77,7 +77,7 @@ export interface KnowledgeArticle {
 export interface ServiceStatus {
   id: string;
   name: string;
-  phase: 'Phase 1' | 'Phase 2';
+  readiness: 'available' | 'preview';
   status: 'active' | 'not_connected' | 'fallback_ready';
   description: string;
   technicalNote: string;

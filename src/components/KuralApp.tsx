@@ -24,6 +24,7 @@ import {
   knowledgeArticleForSource,
   localToScan,
   detectedScamCount,
+  type VoiceLanguage,
 } from '@/services/scanService';
 import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
 
@@ -49,6 +50,7 @@ const writeStamp = (key: string, value: number) => {
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavigationTab>('assistant');
   const [language, setLanguage] = useState<Language>('en');
+  const [voiceShieldLanguage, setVoiceShieldLanguage] = useState<VoiceLanguage | null>(null);
   const [sessionAssessments, setSessionAssessments] = useState<AssessmentResult[]>([]);
 
   // Restore this browser session's assessments after the page has loaded
@@ -185,6 +187,8 @@ export default function App() {
             {currentTab === 'assistant' && (
               <MainDashboard
                 language={language}
+                voiceShieldLanguage={voiceShieldLanguage}
+                onVoiceShieldLanguageChange={setVoiceShieldLanguage}
                 scans={scans}
                 recentSessionScans={recentSessionScans}
                 onScanCompleted={addScan}
@@ -234,6 +238,8 @@ export default function App() {
             {currentTab === 'reports' && (
               <IncidentReports
                 language={language}
+                voiceShieldLanguage={voiceShieldLanguage}
+                onVoiceShieldLanguageChange={setVoiceShieldLanguage}
                 scans={scans}
                 onStartScan={() => setCurrentTab('assistant')}
               />

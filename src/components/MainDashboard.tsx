@@ -32,6 +32,7 @@ import {
   relativeTime,
   runScan,
   type ScanChannel,
+  type VoiceLanguage,
 } from '../services/scanService';
 import {
   UaeGeometricPattern,
@@ -105,6 +106,8 @@ const SHIELD_MODES: Array<{ mode: ShieldMode; label: string; labelAr: string; ic
 
 interface MainDashboardProps {
   language: Language;
+  voiceShieldLanguage: VoiceLanguage | null;
+  onVoiceShieldLanguageChange: (language: VoiceLanguage) => void;
   scans: ScanRecord[];
   recentSessionScans: ScanRecord[];
   onScanCompleted: (scan: ScanRecord) => void;
@@ -115,6 +118,8 @@ interface MainDashboardProps {
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
   language,
+  voiceShieldLanguage,
+  onVoiceShieldLanguageChange,
   scans,
   recentSessionScans,
   onScanCompleted,
@@ -273,7 +278,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       {/* =========================================================================
           MAIN HERO PANEL (Exact Reproduction of Image 1)
           ========================================================================= */}
-      <div className="relative min-h-[480px] overflow-hidden border border-[#1C2C48] bg-[#070D1B]/55 p-5 shadow-2xl @container sm:p-6 xl:p-8">
+      <div className="relative min-h-[480px] overflow-hidden border border-[#1C2C48] bg-[#070D1B]/55 p-4 shadow-2xl @container sm:p-6">
 
         {/* Authentic Islamic Geometric Arch Pattern Overlays in Corners */}
         <div className="absolute top-0 left-0 w-80 h-80 -translate-x-16 -translate-y-16 pointer-events-none z-10">
@@ -288,23 +293,15 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
         {/* Central Content */}
         <div className="relative z-20 flex flex-col items-center text-center max-w-3xl mx-auto pt-2">
           {/* UAE Cyber Safety Platform Badge (Matching Image 1) */}
-          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 border border-[#23385E] bg-[#0C172E]/95 px-3.5 py-1.5 text-xs font-semibold text-slate-200 mb-4 shadow-md backdrop-blur-md">
+          <div data-testid="live-status-badge" className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 rounded-lg border border-[#23385E] bg-[#0C172E]/95 px-3.5 py-2 text-xs font-semibold text-slate-200 mb-4 shadow-md backdrop-blur-md">
             <span className="text-sm">🇦🇪</span>
             <span className="font-sans">
               {language === 'ar' ? 'منصة الأمان السيبراني بدولة الإمارات' : 'UAE Cyber Safety Platform'}
             </span>
             <span className="text-slate-500">·</span>
-            <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono text-[10px] leading-relaxed sm:text-[11px]">
-              <span className="inline-flex items-center gap-1 text-emerald-300">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {language === 'ar' ? 'نقطة فحص مباشرة مهيأة' : 'Live scan endpoint configured'}
-              </span>
-              <span className="text-slate-500">·</span>
-              <span className="text-[#F0D98A]">
-                {language === 'ar'
-                  ? 'Pinecone RAG وحارس المكالمات ضمن المرحلة الثانية'
-                  : 'Pinecone RAG & Call Guardian planned for Phase 2'}
-              </span>
+            <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[10px] leading-relaxed text-[#F0D98A] sm:text-[11px]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+              <span>{t.hero.statusBadge}</span>
             </span>
           </div>
 
@@ -360,28 +357,28 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs">
             <button
               onClick={() => setCurrentTab('checker')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
             >
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
               <span>{language === 'ar' ? 'اكتشاف الاحتيال' : 'Detect Scams'}</span>
             </button>
             <button
               onClick={() => handleStartListening()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
             >
               <Mic className="w-3.5 h-3.5 text-[#D4AF37]" />
               <span>{language === 'ar' ? 'إرشاد صوتي' : 'Get Voice Guidance'}</span>
             </button>
             <button
               onClick={() => setCurrentTab('knowledge')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
             >
               <BookOpen className="w-3.5 h-3.5 text-sky-400" />
               <span>{language === 'ar' ? 'تعلم نصائح الأمان' : 'Learn Safety Tips'}</span>
             </button>
             <button
               onClick={() => setCurrentTab('reports')}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 bg-[#0E1930]/90 hover:bg-[#16274B] border border-[#203358] text-slate-300 hover:text-white transition-colors backdrop-blur-sm"
             >
               <FileText className="w-3.5 h-3.5 text-amber-400" />
               <span>{language === 'ar' ? 'إبلاغ عن واقعة' : 'Report Incidents'}</span>
@@ -427,14 +424,14 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                     : handleStartListening
                 }
                 disabled={!isSpeechSupported}
-                className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 flex flex-col items-center justify-center transition-all duration-300 transform active:scale-95 shadow-2xl ${
+                className={`relative w-28 h-28 sm:w-32 sm:h-32 rounded-lg p-1 flex flex-col items-center justify-center transition-all duration-300 transform active:scale-95 shadow-2xl ${
                   recognitionStatus === 'listening'
                     ? 'bg-gradient-to-tr from-rose-600 to-rose-500 text-white shadow-rose-950/60 ring-4 ring-rose-500/30'
                     : 'bg-gradient-to-tr from-[#10B981] via-[#059669] to-[#047857] text-white shadow-emerald-950/60 hover:scale-105 ring-4 ring-emerald-500/25'
                 }`}
                 aria-label="Toggle Voice Analysis"
               >
-                <div className="w-full h-full rounded-full bg-[#070F22]/95 flex flex-col items-center justify-center p-2 text-center">
+                <div className="w-full h-full rounded-lg bg-[#070F22]/95 flex flex-col items-center justify-center p-2 text-center">
                   {recognitionStatus === 'listening' ? (
                     <>
                       <MicOff className="w-7 h-7 sm:w-8 sm:h-8 text-rose-400 animate-pulse" />
@@ -533,7 +530,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center bg-[#0B152B]/95 rounded-2xl border border-[#22365A] p-2 pl-4 rtl:pl-2 rtl:pr-4 shadow-2xl backdrop-blur-md">
+          <div className="flex items-center bg-[#0B152B]/95 rounded-lg border border-[#22365A] p-2 pl-4 rtl:pl-2 rtl:pr-4 shadow-2xl backdrop-blur-md">
             <Keyboard className="w-5 h-5 text-slate-400 shrink-0" />
             <input
               type="text"
@@ -634,7 +631,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                 }}
                 disabled={busy}
                 title={demo.text}
-                className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#1A1408]/90 hover:bg-[#2A200C] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors backdrop-blur-sm disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#1A1408]/90 hover:bg-[#2A200C] border border-[#D4AF37]/50 text-[#F0D98A] transition-colors backdrop-blur-sm disabled:opacity-50"
               >
                 {language === 'ar' ? demo.labelAr : demo.label}
               </button>
@@ -742,6 +739,8 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           <VerdictCard
             scan={activeScan}
             language={language}
+            preferredVoiceLanguage={voiceShieldLanguage}
+            onVoiceLanguageChange={onVoiceShieldLanguageChange}
             autoSpeak={activeScan.id === freshScanId}
             onOpenSource={onOpenSource}
             onClose={() => {
@@ -761,7 +760,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           ========================================================================= */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Left 2 Cols: Recent Activity Card */}
-        <div data-testid="recent-activity" className="md:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div data-testid="recent-activity" className="md:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-4 sm:p-6 shadow-xl flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#14223A]">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white font-mono">
               <Clock className="w-4 h-4 text-[#D4AF37]" />
@@ -845,7 +844,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
         </div>
 
         {/* Right 1 Col: A Safer Digital UAE Banner (Matching Image 1) */}
-        <div className="rounded-2xl bg-gradient-to-br from-[#091224] via-[#070D1B] to-[#040812] border border-[#1E2E4E] p-5 shadow-xl flex flex-col justify-between relative overflow-hidden">
+        <div className="rounded-2xl bg-gradient-to-br from-[#091224] via-[#070D1B] to-[#040812] border border-[#1E2E4E] p-4 shadow-xl flex flex-col justify-between relative overflow-hidden">
           <div className="flex items-center justify-between mb-1">
             <UaeWavingFlag className="w-16 h-10 shadow-md" />
           </div>

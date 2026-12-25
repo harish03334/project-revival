@@ -16,16 +16,18 @@ import {
   Siren,
 } from 'lucide-react';
 import { Language } from '../types';
-import { ScanRecord, ThreatCategory, relativeTime, threatCategoryOf } from '../services/scanService';
+import { ScanRecord, ThreatCategory, relativeTime, threatCategoryOf, type VoiceLanguage } from '../services/scanService';
 import { VerdictCard } from './VerdictCard';
 
 interface IncidentReportsProps {
   language: Language;
+  voiceShieldLanguage: VoiceLanguage | null;
+  onVoiceShieldLanguageChange: (language: VoiceLanguage) => void;
   scans: ScanRecord[];
   onStartScan: () => void;
 }
 
-const panel = 'relative rounded-2xl bg-[#081022] border border-[#192A47] p-4 sm:p-5 shadow-xl';
+const panel = 'relative rounded-2xl bg-[#081022] border border-[#192A47] p-4 sm:p-6 shadow-xl';
 
 const PanelTitle: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> = ({ icon, children }) => (
   <div className="mb-4">
@@ -37,7 +39,13 @@ const PanelTitle: React.FC<{ icon: React.ReactNode; children: React.ReactNode }>
   </div>
 );
 
-export const IncidentReports: React.FC<IncidentReportsProps> = ({ language, scans, onStartScan }) => {
+export const IncidentReports: React.FC<IncidentReportsProps> = ({
+  language,
+  voiceShieldLanguage,
+  onVoiceShieldLanguageChange,
+  scans,
+  onStartScan,
+}) => {
   const ar = language === 'ar';
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -305,7 +313,15 @@ export const IncidentReports: React.FC<IncidentReportsProps> = ({ language, scan
         </div>
       </div>
 
-      {selected && <VerdictCard scan={selected} language={language} onClose={() => setSelectedId(null)} />}
+      {selected && (
+        <VerdictCard
+          scan={selected}
+          language={language}
+          preferredVoiceLanguage={voiceShieldLanguage}
+          onVoiceLanguageChange={onVoiceShieldLanguageChange}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
     </div>
   );
 };

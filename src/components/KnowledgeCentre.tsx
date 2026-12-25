@@ -57,10 +57,17 @@ export const KnowledgeCentre: React.FC<KnowledgeCentreProps> = ({ language, init
         <p className="text-xs sm:text-sm text-slate-400">
           {t.knowledge.subtitle}
         </p>
+        <div
+          data-testid="knowledge-status-badge"
+          className="mt-3 inline-flex max-w-full items-center gap-2 rounded-lg border border-[#D4AF37]/40 bg-[#0C172E]/90 p-3 text-[10px] font-mono leading-relaxed text-[#F0D98A] sm:text-xs"
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-300" />
+          <span>{t.hero.statusBadge}</span>
+        </div>
       </div>
 
       {/* Emergency Action Checklist Strip */}
-      <div className="rounded-2xl bg-gradient-to-r from-rose-950/40 via-[#0A1224] to-[#0A1021] border border-rose-500/30 p-5 sm:p-6 shadow-xl">
+      <div className="rounded-2xl bg-gradient-to-r from-rose-950/40 via-[#0A1224] to-[#0A1021] border border-rose-500/30 p-4 sm:p-6 shadow-xl">
         <div className="flex items-center gap-2 mb-3.5">
           <AlertTriangle className="w-5 h-5 text-rose-400" />
           <h3 className="text-sm sm:text-base font-bold text-white font-mono uppercase tracking-wide">
