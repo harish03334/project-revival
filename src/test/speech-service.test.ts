@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveVoiceLanguage } from '@/services/speechService';
+import { resolveVoiceLanguage, speechLocaleFor } from '@/services/speechService';
 
 describe('expat voice language fallback', () => {
   it('keeps the selected language when a matching native voice exists', () => {
@@ -14,11 +14,19 @@ describe('expat voice language fallback', () => {
     expect(resolveVoiceLanguage('tl', voices)).toBe('en');
   });
 
-  it('uses Arabic when it is available and English is not', () => {
-    expect(resolveVoiceLanguage('hi', [{ lang: 'ar-AE' }])).toBe('ar');
+  it('falls back to English rather than Arabic when a selected voice pack is missing', () => {
+    expect(resolveVoiceLanguage('hi', [{ lang: 'ar-AE' }])).toBe('en');
   });
 
-  it('falls back to the English locale while the browser voice list is empty', () => {
-    expect(resolveVoiceLanguage('ur', [])).toBe('en');
+  it('keeps the selected locale until the browser has loaded its voice list', () => {
+    expect(resolveVoiceLanguage('ur', [])).toBe('ur');
+  });
+
+  it('uses the requested native locales for all five voice choices', () => {
+    expect(speechLocaleFor('en')).toBe('en-US');
+    expect(speechLocaleFor('ar')).toBe('ar-AE');
+    expect(speechLocaleFor('hi')).toBe('hi-IN');
+    expect(speechLocaleFor('ur')).toBe('ur-PK');
+    expect(speechLocaleFor('tl')).toBe('tl-PH');
   });
 });

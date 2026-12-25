@@ -52,7 +52,7 @@ const languagePrefixes: Record<SpeechLanguage, string[]> = {
   tl: ['fil', 'tl'],
 };
 
-/** Use the selected voice when available; otherwise speak expat alerts in English or Arabic. */
+/** Use the selected locale, falling back only when a loaded OS voice list lacks it. */
 export function resolveVoiceLanguage(
   lang: SpeechLanguage,
   voices: Array<Pick<SpeechSynthesisVoice, 'lang'>>,
@@ -61,8 +61,9 @@ export function resolveVoiceLanguage(
     voices.some((voice) => prefixes.some((prefix) => voice.lang.toLowerCase().startsWith(prefix)));
   if (hasLanguage(languagePrefixes[lang])) return lang;
   if (lang !== 'hi' && lang !== 'ur' && lang !== 'tl') return lang;
-  if (voices.length === 0 || hasLanguage(languagePrefixes.en)) return 'en';
-  if (hasLanguage(languagePrefixes.ar)) return 'ar';
+  // An empty voice list means the browser has not exposed its voice packs yet;
+  // keep the requested locale rather than prematurely changing the warning language.
+  if (voices.length === 0) return lang;
   return 'en';
 }
 
@@ -71,8 +72,10 @@ const SPEECH_LOCALE: Record<SpeechLanguage, string> = {
   ar: 'ar-AE',
   hi: 'hi-IN',
   ur: 'ur-PK',
-  tl: 'fil-PH',
+  tl: 'tl-PH',
 };
+
+export const speechLocaleFor = (lang: SpeechLanguage): string => SPEECH_LOCALE[lang];
 
 class SpeechService {
   private recognitionInstance: IWindowSpeechRecognition | null = null;
@@ -112,7 +115,7 @@ class SpeechService {
     return window.speechSynthesis.getVoices().length === 0 || this.getAvailableVoices(lang).length > 0;
   }
 
-  /** Resolve unsupported Hindi, Urdu, and Tagalog voices to a readable en-US/ar-AE voice. */
+  /** Resolve unavailable Hindi, Urdu, or Tagalog voices to en-US. */
   public resolveVoiceLanguage(lang: SpeechLanguage): SpeechLanguage {
     const voices = this.isSynthesisSupported() ? window.speechSynthesis.getVoices() : [];
     return resolveVoiceLanguage(lang, voices);
@@ -271,7 +274,7 @@ class SpeechService {
     try {
       window.speechSynthesis.cancel(); // Cancel any ongoing speech
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = SPEECH_LOCALE[lang];
+      utterance.lang = speechLocaleFor(lang);
       utterance.rate = 0.95; // Slightly slower for crisp cyber-safety advice
       utterance.pitch = 1.0;
 

@@ -21,8 +21,8 @@ const scan: ScanRecord = {
   ...parseWebhookResponse({ risk_score: 95, risk_level: 'High' }, 'test'),
   id: 'new-scan', timestamp: 1, language: 'en', engine: 'live',
 };
-function openDashboard() {
-  return render(<MainDashboard language="en" scans={[]} onScanCompleted={vi.fn()} setCurrentTab={vi.fn()} onOpenSource={vi.fn()} />);
+function openDashboard(scans: ScanRecord[] = [], recentSessionScans: ScanRecord[] = [], onClearHistory: () => void = vi.fn()) {
+  return render(<MainDashboard language="en" scans={scans} recentSessionScans={recentSessionScans} onScanCompleted={vi.fn()} setCurrentTab={vi.fn()} onOpenSource={vi.fn()} onClearHistory={onClearHistory} />);
 }
 
 describe('homepage scan protection', () => {
@@ -98,6 +98,20 @@ describe('homepage scan protection', () => {
     expect(runScan).toHaveBeenCalledTimes(3);
     fireEvent.click(screen.getByRole('button', { name: 'Individual / Tourist Shield' }));
     for (const label of labels) expect(screen.getByRole('button', { name: label })).toBeEnabled();
+  });
+
+  it('shows only current-session scans in Recent Activity and clears that strip', () => {
+    const previousSession = { ...scan, id: 'old', userMessage: 'Old leftover scan' };
+    const currentSession = { ...scan, id: 'current', userMessage: 'Current session live scan' };
+    const clearHistory = vi.fn();
+    openDashboard([previousSession], [currentSession], clearHistory);
+
+    expect(screen.queryByText('Old leftover scan')).not.toBeInTheDocument();
+    expect(screen.getByText('Current session live scan')).toBeInTheDocument();
+    expect(screen.getByText('Live knowledge check')).toBeInTheDocument();
+    expect(screen.getByText(/Risk 95%/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear History' }));
+    expect(clearHistory).toHaveBeenCalledOnce();
   });
 
   it('scans what was read out of an uploaded image', async () => {

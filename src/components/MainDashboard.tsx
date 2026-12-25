@@ -106,17 +106,21 @@ const SHIELD_MODES: Array<{ mode: ShieldMode; label: string; labelAr: string; ic
 interface MainDashboardProps {
   language: Language;
   scans: ScanRecord[];
+  recentSessionScans: ScanRecord[];
   onScanCompleted: (scan: ScanRecord) => void;
   setCurrentTab: (tab: NavigationTab) => void;
   onOpenSource: (source: string) => void;
+  onClearHistory: () => void;
 }
 
 export const MainDashboard: React.FC<MainDashboardProps> = ({
   language,
   scans,
+  recentSessionScans,
   onScanCompleted,
   setCurrentTab,
   onOpenSource,
+  onClearHistory,
 }) => {
   const t = translations[language];
 
@@ -284,15 +288,23 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
         {/* Central Content */}
         <div className="relative z-20 flex flex-col items-center text-center max-w-3xl mx-auto pt-2">
           {/* UAE Cyber Safety Platform Badge (Matching Image 1) */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0C172E]/95 border border-[#23385E] text-xs font-semibold text-slate-200 mb-4 shadow-md backdrop-blur-md">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 border border-[#23385E] bg-[#0C172E]/95 px-3.5 py-1.5 text-xs font-semibold text-slate-200 mb-4 shadow-md backdrop-blur-md">
             <span className="text-sm">🇦🇪</span>
             <span className="font-sans">
               {language === 'ar' ? 'منصة الأمان السيبراني بدولة الإمارات' : 'UAE Cyber Safety Platform'}
             </span>
             <span className="text-slate-500">·</span>
-            <span className="text-emerald-400 flex items-center gap-1 font-mono text-[11px]">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{language === 'ar' ? 'المرحلة 1 · محرك القواعد نشط' : 'Phase 1 · Local Rules Active'}</span>
+            <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono text-[10px] leading-relaxed sm:text-[11px]">
+              <span className="inline-flex items-center gap-1 text-emerald-300">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                {language === 'ar' ? 'نقطة فحص مباشرة مهيأة' : 'Live scan endpoint configured'}
+              </span>
+              <span className="text-slate-500">·</span>
+              <span className="text-[#F0D98A]">
+                {language === 'ar'
+                  ? 'Pinecone RAG وحارس المكالمات ضمن المرحلة الثانية'
+                  : 'Pinecone RAG & Call Guardian planned for Phase 2'}
+              </span>
             </span>
           </div>
 
@@ -321,6 +333,21 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
               </>
             )}
           </h1>
+
+          <div className="mt-4 w-full max-w-3xl border border-[#D4AF37]/45 bg-[#060B17]/85 px-3 py-2.5 text-center text-[10px] leading-relaxed text-slate-200 shadow-md sm:text-xs">
+            <p>
+              <span className="font-bold text-[#F0D98A]">{language === 'ar' ? 'الفئات المحمية:' : 'Protected Segments:'}</span>{' '}
+              {language === 'ar'
+                ? 'سكان الإمارات | السياح | المقيمون الأجانب | الشركات الصغيرة والتجار'
+                : 'UAE Residents | Tourists | Expats | SMEs & Traders'}
+            </p>
+            <p className="mt-1">
+              <span className="font-bold text-[#F0D98A]">{language === 'ar' ? 'القنوات:' : 'Channels:'}</span>{' '}
+              {language === 'ar'
+                ? 'SMS / WhatsApp | رموز QR ولقطات الشاشة | المكالمات الصوتية | فحص البنوك / IBAN'
+                : 'SMS/WhatsApp | QR & Screenshots | Voice Calls | Bank/IBAN X-Ray'}
+            </p>
+          </div>
 
           {/* Subtitle (Matching Image 1) */}
           <p className="mt-3 text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed drop-shadow">
@@ -734,29 +761,39 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
           ========================================================================= */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* Left 2 Cols: Recent Activity Card */}
-        <div className="md:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+        <div data-testid="recent-activity" className="md:col-span-2 rounded-2xl bg-[#081022] border border-[#192A47] p-5 sm:p-6 shadow-xl flex flex-col justify-between">
           <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#14223A]">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white font-mono">
               <Clock className="w-4 h-4 text-[#D4AF37]" />
               <span>{language === 'ar' ? 'النشاط الأخير' : 'Recent Activity'}</span>
             </div>
-            <button
-              onClick={() => setCurrentTab('reports')}
-              className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold"
-            >
-              <span>{language === 'ar' ? 'عرض الكل' : 'View All'}</span>
-              <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onClearHistory}
+                disabled={recentSessionScans.length === 0}
+                className="text-[10px] font-semibold text-slate-400 underline underline-offset-2 transition-colors hover:text-rose-300 disabled:cursor-not-allowed disabled:opacity-40 sm:text-xs"
+              >
+                {language === 'ar' ? 'مسح السجل' : 'Clear History'}
+              </button>
+              <button
+                onClick={() => setCurrentTab('reports')}
+                className="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold"
+              >
+                <span>{language === 'ar' ? 'عرض الكل' : 'View All'}</span>
+                <ArrowRight className="w-3.5 h-3.5 rtl:rotate-180" />
+              </button>
+            </div>
           </div>
 
-          {/* Live strip of the latest real scans */}
-          {scans.length === 0 ? (
+          {/* Only real scans completed in this app session appear in Recent Activity. */}
+          {recentSessionScans.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-400">
               {language === 'ar' ? 'لا توجد فحوصات بعد — اختبر رسالة في الأعلى' : 'No scans yet — test a message above'}
             </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 2xl:grid-cols-4 gap-3">
-              {scans.slice(0, 4).map((item) => (
+              {recentSessionScans.slice(0, 4).map((item) => (
                 <button
                   key={item.id}
                   type="button"
@@ -781,16 +818,24 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <span className="text-xs font-bold text-white block truncate">
-                      {item.riskLevel === 'High'
-                        ? language === 'ar' ? 'رسالة عالية الخطورة' : 'High Risk Message'
-                        : item.riskLevel === 'Medium'
-                        ? language === 'ar' ? 'رسالة مشبوهة' : 'Suspicious Message'
-                        : language === 'ar' ? 'رسالة آمنة' : 'Safe Message'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="text-xs font-bold text-white truncate">
+                        {item.riskLevel === 'High'
+                          ? language === 'ar' ? 'رسالة عالية الخطورة' : 'High Risk Message'
+                          : item.riskLevel === 'Medium'
+                          ? language === 'ar' ? 'رسالة مشبوهة' : 'Suspicious Message'
+                          : language === 'ar' ? 'رسالة آمنة' : 'Safe Message'}
+                      </span>
+                      <span className={`inline-flex items-center gap-1 text-[9px] font-mono ${item.engine === 'live' ? 'text-emerald-300' : 'text-amber-300'}`}>
+                        <span className={`h-1.5 w-1.5 ${item.engine === 'live' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                        {item.engine === 'live'
+                          ? language === 'ar' ? 'تحقق مباشر من قاعدة المعرفة' : 'Live knowledge check'
+                          : language === 'ar' ? 'القواعد المدمجة' : 'Built-in rules'}
+                      </span>
+                    </div>
                     <span className="text-[10px] text-slate-400 block truncate">{item.userMessage}</span>
                     <span className="text-[10px] text-slate-400 font-mono">
-                      {language === 'ar' ? 'خطورة' : 'Risk'} {item.riskScore} · {relativeTime(item.timestamp, now, language)}
+                      {language === 'ar' ? 'خطورة' : 'Risk'} {item.riskScore}% · {relativeTime(item.timestamp, now, language)}
                     </span>
                   </div>
                 </button>

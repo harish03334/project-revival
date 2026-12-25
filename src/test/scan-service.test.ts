@@ -241,13 +241,21 @@ describe('expat voice shield languages', () => {
   const high: ScanRecord = { ...parseWebhookResponse(answer, 'x'), id: 'v', timestamp: 0, language: 'en', engine: 'live' };
 
   it('speaks the warning and safe steps in Hindi, Urdu and Tagalog', () => {
-    expect(voiceAlertText(high, 'hi')).toContain('किसी भी लिंक पर क्लिक न करें');
-    expect(voiceAlertText(high, 'ur')).toContain('کسی بھی لنک پر کلک نہ کریں');
-    expect(voiceAlertText(high, 'tl')).toContain('Huwag mag-click ng anumang link');
+    expect(voiceAlertText(high, 'hi')).toContain('सावधान! यह एक उच्च जोखिम वाला यूएई साइबर घोटाला है।');
+    expect(voiceAlertText(high, 'ur')).toContain('خبردار! یہ متحدہ عرب امارات کا زیادہ خطرے والا سائبر فراڈ ہے۔');
+    expect(voiceAlertText(high, 'tl')).toContain('Babala! Ito ay isang high-risk UAE cyber scam.');
     for (const lang of ['hi', 'ur', 'tl', 'ar'] as const) {
       expect(voiceAlertText(high, lang)).toContain('95');
       expect(voiceAlertText(high, lang)).toContain('901');
     }
+  });
+
+  it('uses the medium-risk wording and real score for each expat language', () => {
+    const medium: ScanRecord = { ...high, riskLevel: 'Medium', riskScore: 55 };
+    expect(voiceAlertText(medium, 'hi')).toContain('मध्यम जोखिम वाला');
+    expect(voiceAlertText(medium, 'ur')).toContain('درمیانہ خطرے والا');
+    expect(voiceAlertText(medium, 'tl')).toContain('medium-risk UAE cyber scam');
+    for (const lang of ['hi', 'ur', 'tl'] as const) expect(voiceAlertText(medium, lang)).toContain('55');
   });
 
   it('keeps the full explanation in the language of the scan', () => {

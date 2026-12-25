@@ -458,13 +458,22 @@ function standardVoiceAlert(scan: ScanRecord, lang: VoiceLanguage): string {
       tl: `Resulta ng scan. ${level}, risk score ${n} sa 100. Walang nakitang babala sa mensaheng ito. Gayunpaman, huwag kailanman ibigay ang OTP o detalye ng card.`,
     }[lang];
   }
-  return {
-    en: `Warning. ${level}, risk score ${n} out of 100. ${type ? `This looks like a ${type}. ` : ''}Do not click any link. Do not share one-time passwords, card details or your Emirates ID, and do not pay. Check only on the official website or app. To report, call Dubai Police eCrime on 901 or Abu Dhabi Aman on 800 2626.`,
-    ar: `تحذير. ${level}، درجة الخطورة ${n} من مئة. ${type ? `يبدو هذا ${type}. ` : ''}لا تضغط على أي رابط. لا تشارك رمز التحقق أو بيانات البطاقة أو الهوية الإماراتية، ولا تدفع أي مبلغ. تحقق فقط من الموقع أو التطبيق الرسمي. للإبلاغ اتصل بشرطة دبي على 901 أو بخدمة أمان أبوظبي على 800 2626.`,
-    hi: `चेतावनी। ${level}, जोखिम स्कोर 100 में से ${n}। ${type ? `यह ${type} लगती है। ` : ''}किसी भी लिंक पर क्लिक न करें। ओटीपी, कार्ड की जानकारी या एमिरेट्स आईडी किसी को न बताएं, और कोई भुगतान न करें। केवल आधिकारिक वेबसाइट या ऐप पर ही जांच करें। शिकायत के लिए दुबई पुलिस ई-क्राइम को 901 पर या अबू धाबी अमान सेवा को 800 2626 पर कॉल करें।`,
-    ur: `خبردار۔ ${level}، خطرے کا اسکور 100 میں سے ${n}۔ ${type ? `یہ ${type} لگتا ہے۔ ` : ''}کسی بھی لنک پر کلک نہ کریں۔ او ٹی پی، کارڈ کی معلومات یا ایمریٹس آئی ڈی کسی کو نہ بتائیں، اور کوئی ادائیگی نہ کریں۔ صرف سرکاری ویب سائٹ یا ایپ پر تصدیق کریں۔ شکایت کے لیے دبئی پولیس ای کرائم کو 901 پر یا ابوظہبی امان سروس کو 800 2626 پر کال کریں۔`,
-    tl: `Babala. ${level}, risk score ${n} sa 100. ${type ? `Mukhang ${type} ito. ` : ''}Huwag mag-click ng anumang link. Huwag ibigay ang OTP, detalye ng card o Emirates ID, at huwag magbayad. Mag-verify lamang sa opisyal na website o app. Para mag-report, tumawag sa Dubai Police eCrime sa 901 o sa Abu Dhabi Aman sa 800 2626.`,
-  }[lang];
+  if (lang === 'hi') {
+    const severity = scan.riskLevel === 'High' ? 'उच्च' : 'मध्यम';
+    return `सावधान! यह एक ${severity} जोखिम वाला यूएई साइबर घोटाला है। किसी भी संदिग्ध लिंक पर क्लिक न करें और अपना ओटीपी या बैंक विवरण साझा न करें। जोखिम स्कोर ${n} प्रतिशत है। सुरक्षित कदम: तुरंत दुबई पुलिस ई-क्राइम 901 पर रिपोर्ट करें।`;
+  }
+  if (lang === 'ur') {
+    const severity = scan.riskLevel === 'High' ? 'زیادہ' : 'درمیانہ';
+    return `خبردار! یہ متحدہ عرب امارات کا ${severity} خطرے والا سائبر فراڈ ہے۔ کسی مشکوک لنک پر کلک نہ کریں اور اپنا او ٹی پی یا بینک کی معلومات شیئر نہ کریں۔ خطرے کا اسکور ${n} فیصد ہے۔ محفوظ قدم: فوری طور پر دبئی پولیس ای کرائم 901 پر اطلاع دیں۔`;
+  }
+  if (lang === 'tl') {
+    const severity = scan.riskLevel === 'High' ? 'high-risk' : 'medium-risk';
+    return `Babala! Ito ay isang ${severity} UAE cyber scam. Huwag mag-click sa kahina-hinalang link at huwag ibigay ang iyong OTP o detalye ng bangko. Risk score: ${n}%. Ligtas na hakbang: i-report agad sa Dubai Police eCrime 901.`;
+  }
+  if (lang === 'ar') {
+    return `تحذير. ${level}، درجة الخطورة ${n} من مئة. ${type ? `يبدو هذا ${type}. ` : ''}لا تضغط على أي رابط. لا تشارك رمز التحقق أو بيانات البطاقة أو الهوية الإماراتية، ولا تدفع أي مبلغ. تحقق فقط من الموقع أو التطبيق الرسمي. للإبلاغ اتصل بشرطة دبي على 901 أو بخدمة أمان أبوظبي على 800 2626.`;
+  }
+  return `Warning. ${level}, risk score ${n} out of 100. ${type ? `This looks like a ${type}. ` : ''}Do not click any link. Do not share one-time passwords, card details or your Emirates ID, and do not pay. Check only on the official website or app. To report, call Dubai Police eCrime on 901 or Abu Dhabi Aman on 800 2626.`;
 }
 
 /**

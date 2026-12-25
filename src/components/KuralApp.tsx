@@ -63,6 +63,8 @@ export default function App() {
 
   // Every real scan, kept in this browser so the dashboard reflects real activity
   const [scans, setScans] = useState<ScanRecord[]>([]);
+  // Recent Activity intentionally starts empty and tracks only this app session.
+  const [recentSessionScans, setRecentSessionScans] = useState<ScanRecord[]>([]);
   useEffect(() => {
     try {
       const stored = localStorage.getItem(SCANS_STORAGE_KEY);
@@ -73,6 +75,7 @@ export default function App() {
   }, []);
 
   const addScan = (scan: ScanRecord) => {
+    setRecentSessionScans((prev) => [scan, ...prev.filter((item) => item.id !== scan.id)].slice(0, 200));
     setScans((prev) => {
       const updated = [scan, ...prev.filter((item) => item.id !== scan.id)].slice(0, 200);
       try {
@@ -137,7 +140,10 @@ export default function App() {
     }
     setSessionAssessments([]);
     setScans([]);
+    setRecentSessionScans([]);
   };
+
+  const clearRecentHistory = () => setRecentSessionScans([]);
 
   return (
     <div
@@ -180,9 +186,11 @@ export default function App() {
               <MainDashboard
                 language={language}
                 scans={scans}
+                recentSessionScans={recentSessionScans}
                 onScanCompleted={addScan}
                 setCurrentTab={setCurrentTab}
                 onOpenSource={openKnowledgeSource}
+                onClearHistory={clearRecentHistory}
               />
             )}
 
