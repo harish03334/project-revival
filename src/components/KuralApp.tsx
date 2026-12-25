@@ -5,7 +5,6 @@
 
 import React, { useState, useEffect } from 'react';
 import { Language, NavigationTab, AssessmentResult } from '@/types';
-import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { MainDashboard } from './MainDashboard';
 import { ScamChecker } from './ScamChecker';
@@ -26,9 +25,11 @@ import {
   localToScan,
   detectedScamCount,
 } from '@/services/scanService';
+import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
 
 const SESSION_STORAGE_KEY = 'kural_kavasam_uae_session';
 const TIMELINE_CLEARED_KEY = 'kural_kavasam_uae_timeline_cleared';
+const dubaiHeroSkyline = dubaiHeroAsset.url;
 
 const readStamp = (key: string) => {
   try {
@@ -48,7 +49,6 @@ const writeStamp = (key: string, value: number) => {
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavigationTab>('assistant');
   const [language, setLanguage] = useState<Language>('en');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [sessionAssessments, setSessionAssessments] = useState<AssessmentResult[]>([]);
 
   // Restore this browser session's assessments after the page has loaded
@@ -140,40 +140,42 @@ export default function App() {
   };
 
   return (
-    <div dir="ltr" className="min-h-screen bg-[#060B17] text-slate-100 flex flex-col font-sans">
-      {/* Top Header Bar across full width (as in reference image) */}
-      <Header
-        currentTab={currentTab}
-        setCurrentTab={setCurrentTab}
-        language={language}
-        setLanguage={setLanguage}
-        onOpenMobileMenu={() => setIsMobileMenuOpen(true)}
-        unreadAlerts={unreadAlerts}
-        onOpenTimeline={openTimeline}
+    <div
+      id="kural-app-shell"
+      dir="ltr"
+      className="kural-app-shell relative isolate min-h-screen overflow-x-hidden bg-transparent font-sans text-slate-100"
+    >
+      <img
+        src={dubaiHeroSkyline}
+        alt=""
+        aria-hidden="true"
+        width={1376}
+        height={768}
+        fetchPriority="high"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center"
       />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 bg-[#040812]/60" />
 
-      <GuardianTimeline
-        open={isTimelineOpen}
-        onClose={closeTimeline}
-        scans={timelineScans}
-        language={language}
-        onClear={clearTimeline}
-      />
-
-      {/* Main Container below Header */}
-      <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5">
-        {/* Sidebar Navigation */}
-        <Sidebar
+      <div className="relative z-10 flex min-h-screen flex-col">
+        <Header
           currentTab={currentTab}
           setCurrentTab={setCurrentTab}
           language={language}
-          sessionCount={scans.length}
-          isMobileOpen={isMobileMenuOpen}
-          setIsMobileOpen={setIsMobileMenuOpen}
+          setLanguage={setLanguage}
+          unreadAlerts={unreadAlerts}
+          onOpenTimeline={openTimeline}
         />
 
-        {/* Main Viewport Content */}
-        <main className="w-full min-w-0">
+        <GuardianTimeline
+          open={isTimelineOpen}
+          onClose={closeTimeline}
+          scans={timelineScans}
+          language={language}
+          onClear={clearTimeline}
+        />
+
+        <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5">
+          <main className="w-full min-w-0">
             {currentTab === 'assistant' && (
               <MainDashboard
                 language={language}
@@ -251,8 +253,7 @@ export default function App() {
           </main>
         </div>
 
-        {/* Quiet Minimal Footer */}
-        <footer className="border-t border-[#142036] bg-[#050914] py-4 text-xs text-slate-400">
+        <footer className="border-t border-[#142036] bg-[#050914]/85 py-4 text-xs text-slate-400">
           <div className="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono">
             <span>
               {language === 'ar'
@@ -275,6 +276,7 @@ export default function App() {
             </div>
           </div>
         </footer>
+      </div>
       </div>
     );
   }

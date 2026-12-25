@@ -7,7 +7,6 @@ import {
   BookOpen,
   FileText,
   Lock,
-  Menu,
   ChevronDown,
 } from 'lucide-react';
 import { Language, NavigationTab } from '../types';
@@ -19,7 +18,6 @@ interface HeaderProps {
   setCurrentTab: (tab: NavigationTab) => void;
   language: Language;
   setLanguage: (lang: Language) => void;
-  onOpenMobileMenu: () => void;
   unreadAlerts: number;
   onOpenTimeline: () => void;
 }
@@ -29,7 +27,6 @@ export const Header: React.FC<HeaderProps> = ({
   setCurrentTab,
   language,
   setLanguage,
-  onOpenMobileMenu,
   unreadAlerts,
   onOpenTimeline,
 }) => {
@@ -65,38 +62,30 @@ export const Header: React.FC<HeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-[#070D1B]/95 backdrop-blur-md border-b border-[#1A253D] px-4 sm:px-6 lg:px-8 py-3.5 relative overflow-hidden">
+    <header className="sticky top-0 z-40 relative overflow-hidden border-b border-[#1A253D] bg-[#070D1B]/80 px-3 py-3 backdrop-blur-md sm:px-6 lg:px-8">
       {/* UAE geometric decorative pattern in corners matching Image 1 */}
       <div className="absolute top-0 right-0 w-72 h-36 translate-x-12 -translate-y-8 pointer-events-none opacity-20">
         <UaeGeometricPattern className="w-full h-full" opacity={0.35} />
       </div>
 
-      <div className="w-full mx-auto flex flex-wrap min-[1400px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 relative z-10">
+      <div className="relative z-10 mx-auto grid w-full grid-cols-1 items-center gap-y-2 min-[420px]:grid-cols-[minmax(0,1fr)_auto] min-[420px]:gap-x-3 min-[1440px]:grid-cols-[auto_minmax(0,1fr)_auto]">
         {/* Left: Gold Falcon Shield Logo & Branding (Matching Image 1) */}
-        <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={onOpenMobileMenu}
-            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-[#0E172A] border border-[#1E2D48]"
-            aria-label={language === 'ar' ? 'فتح قائمة التنقل' : 'Open Navigation'}
-            aria-controls="mobile-navigation-drawer"
-          >
-            <Menu className="w-5 h-5 text-[#D4AF37]" />
-          </button>
+        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 min-[420px]:gap-3 min-[1440px]:col-start-1">
           <button
             onClick={() => setCurrentTab('assistant')}
-            className="flex items-center gap-3 text-left rtl:text-right focus:outline-none group"
+            className="group flex min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] sm:gap-3"
           >
-            <FalconShieldLogo className="w-10 h-10 group-hover:scale-105 transition-transform" />
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1.5 leading-tight">
-                <span className="text-base sm:text-lg font-black tracking-tight text-white font-sans uppercase">
+            <FalconShieldLogo className="h-8 w-8 shrink-0 transition-transform group-hover:scale-105 sm:h-10 sm:w-10" />
+            <div className="flex min-w-0 flex-col">
+              <div className="flex items-center gap-1 leading-tight min-[420px]:gap-1.5">
+                <span className="whitespace-nowrap text-[13px] font-black uppercase tracking-tight text-white sm:text-lg">
                   {language === 'ar' ? 'كورال كافاسام' : 'KURAL KAVASAM'}
                 </span>
-                <span className="text-base sm:text-lg font-black text-[#D4AF37] font-mono">
+                <span className="font-mono text-[13px] font-black text-[#D4AF37] sm:text-lg">
                   UAE
                 </span>
               </div>
-              <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium tracking-wide">
+              <span className="hidden text-[10px] font-medium tracking-wide text-slate-400 min-[420px]:block sm:text-[11px]">
                 {language === 'ar' ? 'درع الأمان السيبراني الصوتي' : 'Cyber-Safety Voice Guardian'}
               </span>
             </div>
@@ -104,14 +93,17 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Exactly 5 Navigation Tabs in Exact Order (Active has Gold Underline) */}
-        <nav className="hidden lg:flex order-last min-[1400px]:order-none w-full min-[1400px]:w-auto justify-center items-center gap-1 lg:gap-2">
+        <nav
+          aria-label={language === 'ar' ? 'التنقل الرئيسي' : 'Main navigation'}
+          className="col-span-full row-start-3 flex w-full min-w-0 items-center gap-1 overflow-x-auto overscroll-x-contain px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-[420px]:row-start-2 min-[1440px]:col-span-1 min-[1440px]:col-start-2 min-[1440px]:row-start-1 min-[1440px]:justify-center min-[1440px]:overflow-visible min-[1440px]:px-0 min-[1440px]:pb-0"
+        >
           {topTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
               <button
                 key={tab.id}
                 onClick={() => setCurrentTab(tab.id)}
-                className={`relative px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm font-semibold transition-all flex items-center gap-2 group whitespace-nowrap ${
+                className={`group relative flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-2 text-[11px] font-semibold transition-all sm:gap-2 sm:px-3.5 sm:text-sm ${
                   isActive
                     ? 'text-white'
                     : 'text-slate-300 hover:text-white'
@@ -124,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
 
                 {/* Gold Underline Bar on Active Tab matching Image 1 */}
                 {isActive && (
-                  <span className="absolute -bottom-3.5 left-1 right-1 h-[2.5px] bg-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.8)]" />
+                  <span className="absolute bottom-0 left-1 right-1 h-[2.5px] bg-[#D4AF37] shadow-[0_0_10px_rgba(212,175,55,0.8)]" />
                 )}
               </button>
             );
@@ -132,18 +124,18 @@ export const Header: React.FC<HeaderProps> = ({
         </nav>
 
         {/* Right: Language Selector Pill and Notification Bell */}
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="col-start-1 row-start-2 flex w-full shrink-0 items-center justify-end gap-2 min-[420px]:col-start-2 min-[420px]:row-start-1 min-[420px]:w-auto min-[1440px]:col-start-3">
           {/* Bilingual Language Selector Pill */}
-          <div className="flex items-center bg-[#091224]/90 rounded-full border border-[#233555] px-3 py-1.5 shadow-sm text-xs font-medium">
+          <div className="flex items-center border border-[#233555] bg-[#091224]/90 px-2 py-1.5 text-[10px] font-medium shadow-sm sm:px-3 sm:text-xs">
             <button
               onClick={() => setLanguage('en')}
               className={`flex items-center gap-1 transition-colors ${
                 language === 'en' ? 'text-white font-bold' : 'text-slate-400 hover:text-white'
               }`}
             >
-              <Globe className="w-3.5 h-3.5 text-slate-300" />
+              <Globe className="h-3.5 w-3.5 shrink-0 text-slate-300" />
               <span>English</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <ChevronDown className="h-3 w-3 text-slate-400" />
             </button>
             <span className="text-slate-600 mx-2">|</span>
             <button
@@ -159,7 +151,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Notification bell: opens Scam Alerts & Voice History */}
           <button
             onClick={onOpenTimeline}
-            className="relative w-9 h-9 rounded-full bg-[#091224] border border-[#233555] flex items-center justify-center text-slate-200 hover:border-[#D4AF37] hover:text-[#F0D98A] transition-colors shadow-sm"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center border border-[#233555] bg-[#091224] text-slate-200 shadow-sm transition-colors hover:border-[#D4AF37] hover:text-[#F0D98A]"
             aria-label={
               language === 'ar'
                 ? `التنبيهات${unreadAlerts > 0 ? `، ${unreadAlerts} تنبيه احتيال` : ''}`
@@ -170,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
             {unreadAlerts > 0 && (
               <span
                 data-testid="bell-badge"
-                className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center ring-2 ring-[#070D1B]"
+                className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center bg-rose-600 px-1 text-[10px] font-black text-white ring-2 ring-[#070D1B]"
               >
                 {unreadAlerts > 99 ? '99+' : unreadAlerts}
               </span>

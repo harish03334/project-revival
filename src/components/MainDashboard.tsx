@@ -41,9 +41,6 @@ import {
 import { VerdictCard } from './VerdictCard';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { readImageForScan } from '@/services/imageScanService';
-import dubaiHeroAsset from '@/assets/dubai-skyline-hero.jpg.asset.json';
-
-const dubaiHeroSkyline = dubaiHeroAsset.url;
 
 export type ShieldMode = 'individual' | 'business';
 
@@ -272,17 +269,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       {/* =========================================================================
           MAIN HERO PANEL (Exact Reproduction of Image 1)
           ========================================================================= */}
-      <div className="relative rounded-3xl bg-[#070D1B] border border-[#1C2C48] p-5 sm:p-6 xl:p-8 shadow-2xl overflow-hidden min-h-[480px] @container">
-        {/* Real High-Resolution Photographic Dubai Skyline Backdrop (Burj Khalifa & Marina at Night) */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <img
-            src={dubaiHeroSkyline}
-            alt="Dubai Skyline at Night"
-            className="w-full h-full object-cover object-center filter contrast-105 brightness-90"
-          />
-          {/* Deep Navy Scrim to ensure crisp contrast and WCAG AA legibility */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#060B17]/75 via-[#070D1B]/70 to-[#040812]/95" />
-        </div>
+      <div className="relative min-h-[480px] overflow-hidden border border-[#1C2C48] bg-[#070D1B]/55 p-5 shadow-2xl @container sm:p-6 xl:p-8">
 
         {/* Authentic Islamic Geometric Arch Pattern Overlays in Corners */}
         <div className="absolute top-0 left-0 w-80 h-80 -translate-x-16 -translate-y-16 pointer-events-none z-10">
