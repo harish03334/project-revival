@@ -7,6 +7,7 @@ import {
   BookOpen,
   FileText,
   Lock,
+  Menu,
   ChevronDown,
 } from 'lucide-react';
 import { Language, NavigationTab } from '../types';
@@ -70,9 +71,17 @@ export const Header: React.FC<HeaderProps> = ({
         <UaeGeometricPattern className="w-full h-full" opacity={0.35} />
       </div>
 
-      <div className="max-w-[1740px] mx-auto flex flex-wrap min-[1400px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 relative z-10">
+      <div className="w-full mx-auto flex flex-wrap min-[1400px]:flex-nowrap items-center justify-between gap-x-6 gap-y-3 relative z-10">
         {/* Left: Gold Falcon Shield Logo & Branding (Matching Image 1) */}
         <div className="flex items-center gap-3 shrink-0">
+          <button
+            onClick={onOpenMobileMenu}
+            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-[#0E172A] border border-[#1E2D48]"
+            aria-label={language === 'ar' ? 'فتح قائمة التنقل' : 'Open Navigation'}
+            aria-controls="mobile-navigation-drawer"
+          >
+            <Menu className="w-5 h-5 text-[#D4AF37]" />
+          </button>
           <button
             onClick={() => setCurrentTab('assistant')}
             className="flex items-center gap-3 text-left rtl:text-right focus:outline-none group"
@@ -95,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Center: Exactly 5 Navigation Tabs in Exact Order (Active has Gold Underline) */}
-        <nav className="hidden md:flex order-last min-[1400px]:order-none w-full min-[1400px]:w-auto justify-center items-center gap-1 lg:gap-2">
+        <nav className="hidden lg:flex order-last min-[1400px]:order-none w-full min-[1400px]:w-auto justify-center items-center gap-1 lg:gap-2">
           {topTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
@@ -122,17 +131,8 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Right: Language Selector Pill & User Profile Icon (Matching Image 1) */}
+        {/* Right: Language Selector Pill and Notification Bell */}
         <div className="flex items-center gap-3 shrink-0">
-          {/* Mobile menu trigger */}
-          <button
-            onClick={onOpenMobileMenu}
-            className="md:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-[#0E172A] border border-[#1E2D48]"
-            aria-label="Open Navigation"
-          >
-            <Shield className="w-5 h-5 text-[#D4AF37]" />
-          </button>
-
           {/* Bilingual Language Selector Pill */}
           <div className="flex items-center bg-[#091224]/90 rounded-full border border-[#233555] px-3 py-1.5 shadow-sm text-xs font-medium">
             <button

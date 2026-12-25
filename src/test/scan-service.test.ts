@@ -173,7 +173,7 @@ describe('saved live answers', () => {
   });
 
   it('sends only sanitized message text and the selected metadata', async () => {
-    const fetchMock = vi.fn(() => reply(answer));
+    const fetchMock = vi.fn((_url: RequestInfo | URL, _init?: RequestInit) => reply(answer));
     vi.stubGlobal('fetch', fetchMock);
     const message = `  First line\r\nSecond line ${'x'.repeat(400)}`;
     await runScan(message, 'ar', { userType: 'UAE SME & Trader', channel: 'Voice Call Transcript' });
@@ -228,6 +228,7 @@ describe('domain and authority x-ray', () => {
     expect(portal('UAE Central Bank: your bank account is frozen')).toBe('centralbank.ae');
     expect(portal('Bank KYC update required')).toBe('centralbank.ae');
     expect(portal('Dubai Police: unpaid fine')).toBe('dubaipolice.gov.ae');
+    expect(portal('Police report: suspected online scam')).toBe('ecrime.ae');
     expect(portal('CID officer requires an immediate report')).toBe('ecrime.ae');
     expect(portal('Emirates Post courier delivery fee')).toBe('emiratespost.ae');
     expect(portal('DED trade license renewal')).toBe('invest.dubai.ae');

@@ -198,17 +198,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isMobileOpen && (
         <div
           onClick={() => setIsMobileOpen(false)}
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 md:hidden"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 lg:hidden"
         />
       )}
 
       {/* Mobile Slide-Out Drawer */}
       <div
-        className={`fixed inset-y-0 z-50 w-72 bg-[#060B17] border-r border-[#15223A] rtl:border-r-0 rtl:border-l p-4 flex flex-col transition-transform duration-200 ease-in-out md:hidden ${
+        id="mobile-navigation-drawer"
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#060B17] border-r border-[#15223A] p-4 flex flex-col transition-transform duration-200 ease-in-out lg:hidden ${
           isMobileOpen
             ? 'translate-x-0'
-            : '-translate-x-full left-0'
-        } ${language === 'ar' ? 'right-0' : 'left-0'}`}
+            : '-translate-x-full'
+        }`}
       >
         <div className="flex items-center justify-between pb-3 mb-2 border-b border-[#15223A]">
           <span className="text-xs font-bold text-slate-300 font-mono uppercase tracking-wider">
@@ -216,6 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </span>
           <button
             onClick={() => setIsMobileOpen(false)}
+            aria-label={language === 'ar' ? 'إغلاق قائمة التنقل' : 'Close navigation'}
             className="p-1 rounded-lg text-slate-400 hover:text-white"
           >
             <X className="w-5 h-5" />
@@ -224,10 +226,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div className="flex-1 overflow-y-auto">{sidebarContent}</div>
       </div>
 
-      {/* Desktop In-Flow Sidebar (Strictly below Header without fixed overlay conflicts) */}
-      <aside className="w-56 lg:w-64 xl:w-72 shrink-0 hidden md:block">
-        {sidebarContent}
-      </aside>
     </>
   );
 };

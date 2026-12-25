@@ -532,7 +532,12 @@ const OFFICIAL_PORTALS: Array<OfficialPortal & { pattern: RegExp }> = [
   {
     domain: 'dubaipolice.gov.ae',
     name: { en: 'Dubai Police', ar: 'شرطة دبي' },
-    pattern: /dubai\s+police|\bpolice\b/i,
+    pattern: /dubai\s+police/i,
+  },
+  {
+    domain: 'ecrime.ae',
+    name: { en: 'Dubai Police eCrime', ar: 'الجرائم الإلكترونية - شرطة دبي' },
+    pattern: /\bpolice\b/i,
   },
   {
     domain: 'emiratespost.ae',

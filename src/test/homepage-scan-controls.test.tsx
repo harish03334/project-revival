@@ -26,6 +26,18 @@ function openDashboard() {
 }
 
 describe('homepage scan protection', () => {
+  it('sends manually entered text with individual and message metadata', async () => {
+    runScan.mockResolvedValue(scan);
+    openDashboard();
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'A suspicious bank message' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Send Analysis' })));
+    expect(runScan).toHaveBeenCalledWith('A suspicious bank message', 'en', {
+      userType: 'Individual / Tourist',
+      channel: 'SMS / Message',
+    });
+  });
+
   it('blocks Send, all five chips and Enter submissions until the scan finishes', async () => {
     let finish!: (value: ScanRecord) => void;
     runScan.mockImplementation(() => new Promise<ScanRecord>((resolve) => { finish = resolve; }));

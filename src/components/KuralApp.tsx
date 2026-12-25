@@ -161,7 +161,7 @@ export default function App() {
       />
 
       {/* Main Container below Header */}
-      <div className="flex-1 flex max-w-[1740px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 gap-6">
+      <div className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5">
         {/* Sidebar Navigation */}
         <Sidebar
           currentTab={currentTab}
@@ -173,7 +173,7 @@ export default function App() {
         />
 
         {/* Main Viewport Content */}
-        <main className="flex-1 min-w-0">
+        <main className="w-full min-w-0">
             {currentTab === 'assistant' && (
               <MainDashboard
                 language={language}
@@ -253,7 +253,7 @@ export default function App() {
 
         {/* Quiet Minimal Footer */}
         <footer className="border-t border-[#142036] bg-[#050914] py-4 text-xs text-slate-400">
-          <div className="max-w-[1740px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono">
+          <div className="w-full px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] font-mono">
             <span>
               {language === 'ar'
                 ? 'كورال كافاسام الإمارات · منصة الأمان السيبراني الصوتي'
