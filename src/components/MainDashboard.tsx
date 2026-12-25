@@ -278,7 +278,7 @@ export const MainDashboard: React.FC<MainDashboardProps> = ({
       {/* =========================================================================
           MAIN HERO PANEL (Exact Reproduction of Image 1)
           ========================================================================= */}
-      <div className="relative min-h-[480px] overflow-hidden rounded-xl border border-[#1C2C48] bg-[#070D1B]/55 p-4 shadow-2xl @container sm:p-6">
+      <div className="relative min-h-[480px] w-full max-w-none overflow-hidden rounded-xl border-0 bg-transparent p-4 shadow-none @container sm:p-6">
 
         {/* Authentic Islamic Geometric Arch Pattern Overlays in Corners */}
         <div className="absolute top-0 left-0 w-80 h-80 -translate-x-16 -translate-y-16 pointer-events-none z-10">
