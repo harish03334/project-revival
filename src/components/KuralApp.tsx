@@ -18,6 +18,7 @@ import { SafetyTips } from './SafetyTips';
 import { SettingsAndArchitecture } from './SettingsAndArchitecture';
 import { SocOperationsDashboard } from './SocOperationsDashboard';
 import { GuardianTimeline } from './GuardianTimeline';
+import { type UAEEmirate } from '@/services/emirateRouting';
 import {
   ScanRecord,
   SCANS_STORAGE_KEY,
@@ -51,6 +52,7 @@ export default function App() {
   const [currentTab, setCurrentTab] = useState<NavigationTab>('assistant');
   const [language, setLanguage] = useState<Language>('en');
   const [voiceShieldLanguage, setVoiceShieldLanguage] = useState<VoiceLanguage | null>(null);
+  const [selectedEmirate, setSelectedEmirate] = useState<UAEEmirate>('auto');
   const [sessionAssessments, setSessionAssessments] = useState<AssessmentResult[]>([]);
 
   // Restore this browser session's assessments after the page has loaded
@@ -189,6 +191,8 @@ export default function App() {
                 language={language}
                 voiceShieldLanguage={voiceShieldLanguage}
                 onVoiceShieldLanguageChange={setVoiceShieldLanguage}
+                selectedEmirate={selectedEmirate}
+                onSelectedEmirateChange={setSelectedEmirate}
                 scans={scans}
                 recentSessionScans={recentSessionScans}
                 onScanCompleted={addScan}
@@ -240,6 +244,7 @@ export default function App() {
                 language={language}
                 voiceShieldLanguage={voiceShieldLanguage}
                 onVoiceShieldLanguageChange={setVoiceShieldLanguage}
+                selectedEmirate={selectedEmirate}
                 scans={scans}
                 onStartScan={() => setCurrentTab('assistant')}
               />

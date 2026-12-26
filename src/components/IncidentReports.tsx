@@ -18,11 +18,13 @@ import {
 import { Language } from '../types';
 import { ScanRecord, ThreatCategory, relativeTime, threatCategoryOf, type VoiceLanguage } from '../services/scanService';
 import { VerdictCard } from './VerdictCard';
+import { type UAEEmirate } from '@/services/emirateRouting';
 
 interface IncidentReportsProps {
   language: Language;
   voiceShieldLanguage: VoiceLanguage | null;
   onVoiceShieldLanguageChange: (language: VoiceLanguage) => void;
+  selectedEmirate: UAEEmirate;
   scans: ScanRecord[];
   onStartScan: () => void;
 }
@@ -43,6 +45,7 @@ export const IncidentReports: React.FC<IncidentReportsProps> = ({
   language,
   voiceShieldLanguage,
   onVoiceShieldLanguageChange,
+  selectedEmirate,
   scans,
   onStartScan,
 }) => {
@@ -319,6 +322,7 @@ export const IncidentReports: React.FC<IncidentReportsProps> = ({
           language={language}
           preferredVoiceLanguage={voiceShieldLanguage}
           onVoiceLanguageChange={onVoiceShieldLanguageChange}
+          selectedEmirate={selectedEmirate}
           onClose={() => setSelectedId(null)}
         />
       )}
